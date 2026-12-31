@@ -166,6 +166,20 @@ def main():
         out['FCS'][key] = dict(fc=fc, res0=round(r, 1), top0=round(100 * top / 20), prev7=[x[0] for x in h60[-7:]], h60=h60)
         if hr:
             out['HR'][key] = hr
+    # pronóstico por localidad elegida por el agricultor (lugares.json: nombre, lat, lon), 10 días + hora a hora de 3 días
+    out['PL'] = {}
+    try:
+        L = json.load(open('lugares.json'))
+    except Exception:
+        L = []
+    for nom, lat, lon in L:
+        try:
+            H = yr(lat, lon)
+            fc = diario(H)
+            hr = horario(H)
+            out['PL'][nom] = dict(fc=fc, hr=[dict(d=x['d'], note=x['note'], h=[[y['h'], y['r'], y['rh'], y['v'], y['t']] for y in x['hs']]) for x in hr])
+        except Exception as e:
+            print('Yr sin datos', nom, e, file=sys.stderr)
     json.dump(out, open('live.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     for k, v in out['FCS'].items():
         print(k, v['res0'], v['top0'], v['prev7'], [x['mm'] for x in (v['fc'] or [])])
