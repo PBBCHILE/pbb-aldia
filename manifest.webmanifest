@@ -1,0 +1,29 @@
+{
+ "name": "PBB al día",
+ "short_name": "PBB al día",
+ "description": "Clima, suelo, alertas y manejo de sus cultivos, cada semana. PBB Chile.",
+ "lang": "es-CL",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#FFFFFF",
+ "theme_color": "#0B6B33",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
