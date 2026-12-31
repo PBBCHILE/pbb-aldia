@@ -1,5 +1,5 @@
-// PBB al día: guarda la última versión para verla sin señal. Versión ff70b7d46b
-const C='pbb-aldia-ff70b7d46b';const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+// PBB al día: guarda la última versión para verla sin señal. Versión eb739959e2
+const C='pbb-aldia-eb739959e2';const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Primero la red (siempre lo más nuevo); sin señal, lo guardado
