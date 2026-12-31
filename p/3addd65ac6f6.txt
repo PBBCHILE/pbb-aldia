@@ -1,0 +1,153 @@
+if(window.LIVE)applyLive(D,M,window.LIVE);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const LV={man:['#6B4E16','#fff','Manejo'],seg:['#5B6770','#fff','Temporada'],alto:['#B3261E','#fff','Riesgo alto'],medio:['#F2A900','#111','Atención'],helada:['#1F5F8B','#fff','Helada'],lluvia:['#2C5F8A','#fff','Lluvia fuerte'],calor:['#E07A1F','#111','Sol y calor'],op:['#0B6B33','#fff','Oportunidad'],ok:['#8DC63F','#111','Favorable']};
+const IC={cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2.2 2.2 4.8-4.8"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>',bug:'<circle cx="12" cy="13" r="6"/><path d="M12 7V3M6 13H2M22 13h-4M7 8 4 5M17 8l3-3"/>',drop:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cloud:'<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>',rain:'<path d="M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',frost:'<path d="M12 2v20M4 6l16 12M20 6 4 18"/>'};
+const ic=(n,c,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+
+/* ---------- Modelo de estados de cultivo ---------- */
+const HOY=Math.round((new Date(M.hoy+'T12:00')-new Date(M.season+'-03-01T12:00'))/864e5);
+const dayOf=s=>Math.round((new Date(s+'T12:00')-new Date(M.season+'-03-01T12:00'))/864e5);
+const ZN={10:'emergencia',13:'3 hojas',21:'inicio de macolla',25:'macolla',30:'inicio de encañado',31:'primer nudo',32:'segundo nudo',37:'hoja bandera asomando',39:'hoja bandera desplegada',49:'barbas visibles',55:'media espiga',61:'inicio de floración',65:'plena floración',71:'grano acuoso',75:'grano lechoso',83:'grano pastoso'};
+const RN={0:'siembra',9:'emergencia',12:'2 hojas',14:'4 hojas',16:'6 hojas',18:'8 hojas',19:'roseta',30:'elongación 0,5 cm',31:'elongación 1 cm',32:'elongación 5 cm',33:'elongación 7 cm',35:'elongación 15 cm',37:'elongación 20 cm',50:'botones cerrados',55:'botones visibles',60:'inicio de floración',65:'plena floración',69:'fin de floración',71:'silicuas formadas',75:'silicuas a mitad',79:'grano verde',81:'grano verde',85:'grano café',87:'grano negro (madurez fisiológica)',89:'listo para cosecha'};
+const cache={};
+function row(key,i){const T=M.TAB[key];if(!cache[key])cache[key]={c:T.c.split(';'),d:T.d.split(';')};const C=cache[key];
+ const sw=M.SOWS[0]+i*M.SOWS[1];let last=sw;const c=C.c[i].split(',').map(x=>x===''?null:(last+=+x,last));const d=C.d[i].split(',').map(x=>x===''?0:+x);return{c,d}}
+/* ---------- Maíz silo por FAO (Tomás, 28-dic-2026): grados-día base 6 °C desde la siembra, umbrales de la simulación del 18-dic (FAO 180/220/250, Osorno, Purranque, Río Bueno) ---------- */
+const MZK=[0,9,13,16,20,65,75,85],MZL={0:'Siembra',9:'VE',65:'R1',75:'R3',85:'R5'},MZN={0:'siembra',9:'emergencia',65:'floración (estigmas)',75:'grano lechoso',85:'½ línea de leche: cosecha para silo'};
+// estados de hoja uno por uno (Tomás, 31-dic-2026): V1 a V9 = código 11 a 19 (BBCH 11–19); V10 en adelante = código 20, 21… (BBCH 19 en adelante)
+for(let n=1;n<=16;n++){const k=n<10?10+n:10+n;MZL[k]='V'+n;MZN[k]=n==1?'1 hoja':n+' hojas'}
+const mzB=e=>e>=20&&e<65?19:e;
+const faoN=v=>{const m=String(v||'').match(/(\d{3})/);return m?+m[1]:220};
+const mzT=f=>{const P=[[180,[100,390,780,1260]],[220,[100,400,830,1365]],[250,[100,410,870,1445]]];const lin=(x,a,b)=>a[1].map((y,i)=>y+(b[1][i]-y)*(x-a[0])/(b[0]-a[0]));const t=f<=220?lin(f,P[0],P[1]):lin(f,P[1],P[2]);return{em:t[0],v6:t[1],r1:t[2],silo:t[3]}};
+function stagesM(vari,sow){const z=M.Z[MZ()]||M.Z['Osorno norte'],N=z.norm,T=mzT(faoN(vari));
+ const tm=d=>{const x=((d-15)/30.42%12+12+2)%12,i=Math.floor(x),f=x-i;return N[i]*(1-f)+N[(i+1)%12]*f}; // norm: enero a diciembre
+ const goal={9:T.em,65:T.r1,75:T.r1+(T.silo-T.r1)*.45,85:T.silo},s1=(T.v6-T.em)/6,s2=(T.r1-T.v6)*.45/4;for(let n=1;n<=6;n++)goal[10+n]=T.em+s1*n;for(let n=7;n<=16;n++){const g=T.v6+s2*(n-6);if(g>T.r1-s2*1.5)break;goal[10+n]=g}
+ const KS=Object.keys(goal).map(Number).sort((a,b)=>a-b).filter(e=>e>0);
+ const lim=dayOf((+M.season+1)+'-05-31'); // la helada de otoño detiene el cultivo: no se suman grados-día pasado el 31 de mayo
+ const out=[{e:0,day:sow,norm:sow}];let g=0,d=sow;for(const e of KS){while(g<goal[e]&&d<lim){g+=Math.max(0,tm(d)-6);d++}out.push({e,day:d,norm:d,miss:g<goal[e]})}return out}
+function stages(crop,vari,sow){ // devuelve [{e,day,norm}] días desde el 1 de marzo
+ if(crop=='Maíz')return{list:stagesM(vari,sow)};
+ if(crop=='Raps'){const asp=M.Z[MZ()].asp,ref=M.RAPSREF||41,vi=M.V[vkey(vari)],vo=vi&&vi.g=='Raps'?vi.o:0;let last=sow;return M.RAPS.map(([e,dd])=>{const B=e<19?1:e<50?0.5:0,base=ref+dd+Math.round(B*(sow-ref))+Math.round(e>=50?(e<=65?vo:vo/2):0),adj=e>=50?Math.round(3*asp):0;const day=Math.max(last+(e?1:0),base-adj);last=day;return{e,day,norm:Math.max(day,base)}})}
+ const v=vkey(vari),info=M.V[v];
+ let g=info&&info.g!=='Raps'&&fam(info.g)==crop?info.g:{Trigo:'Trigo invierno (otros)',Avena:'Avena',Cebada:'Cebada primaveral',Triticale:'Triticale'}[crop];
+ let key=g+'|'+MZ();if(!M.TAB[key]){key=g+'|Osorno norte';if(!M.TAB[key])key='Trigo invierno tardío|'+MZ()}
+ const o=info&&fam(info.g)==crop?info.o:0;
+ const n=M.SOWS[2];let x=(sow-M.SOWS[0])/M.SOWS[1];x=Math.max(0,Math.min(n-1.001,x));const i=Math.floor(x),f=x-i;
+ const a=row(key,i),b=row(key,i+1);const out=[];let last=sow;
+ M.ST.forEach((e,k)=>{if(a.c[k]==null||b.c[k]==null)return;let day=a.c[k]*(1-f)+b.c[k]*f+(e>=30?(e<37?.5:1)*o:0);const dl=a.d[k]*(1-f)+b.d[k]*f;day=Math.max(Math.round(day),last+1);last=day;out.push({e,day,norm:day+Math.round(dl)})});
+ return{list:out,g,o}}
+const VAL={humberto:'umberto','ñeke':'ñeque',neke:'ñeque',neque:'ñeque',adiction:'addiction','adicción':'addiction',galant:'gallant',chiron:'chirion',maccaron:'macaron',scoty:'scotty',jokari:'jokary',yokari:'jokary',eleac:'eliac',immortal:'inmortal'};
+const vkey=x=>{let v=(x||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/^(trigo|avena|cebada|raps|triticale) /,'').replace(/^su /,'').replace(/ (f1|f2|cl)$/,'');return VAL[v]||v};
+const vname=x=>{const k=vkey(x);return M.V[k]?k.charAt(0).toUpperCase()+k.slice(1):(x||'')};
+const vi_=x=>{const i=M.V[vkey(x)];return i&&i.g=='Raps'&&i.o?`; esta variedad florece aprox. ${Math.abs(Math.round(i.o))} días ${i.o<0?'antes':'después'} que el promedio`:''};
+const LC={G:'#C2185B',H:'#6D4C9F',R:'#1F5F8B',F:'#B3261E',N:'#2E7D32',I:'#6D4C41',D:'#757575','❄':'#4A90C2'};const LN={H:'herbicida',G:'graminicida',R:'regulador',F:'fungicida',N:'nutrición',I:'insecticida',D:'desecante','❄':'heladas'};
+const fam=g=>g.startsWith('Trigo')?'Trigo':g=='Cebada primaveral'?'Cebada':g;
+const aprox=n=>{n=Math.round(n);if(n<=0)return 'ahora';if(n==1)return 'aprox. 1 día';if(n<=35)return `aprox. ${n} días`;const w=Math.round(n/7);return `aprox. ${w} semanas`};
+const hace=n=>{n=Math.round(n);if(n<=0)return 'hoy';if(n==1)return 'hace 1 día';if(n<=20)return `hace ${n} días`;return `hace ${Math.round(n/7)} semanas`};
+const WTR={
+ 3:[[0,9,'#C9B79C','Siembra','Herbicida preemergente (primer sello) y fertilización de siembra','H'],[10,13,'#9CC9E8','Segundo sello · 2 hojas','Segundo sello de herbicida y primera urea','HN'],[21,25,'#D9E8C4','Macolla','Urea de macolla (entre EC 21 y 25, como máximo EC 29)','N'],[25,31,'#E3D3E0','Graminicida','Graminicida para avenilla y ballica, siempre en aplicación separada: nunca junto con regulador ni fungicida; entre EC 25 y 31, como máximo EC 32','G',26.5],[29,30,'#C5E0A5','Fin de macolla','Herbicida de hoja ancha y primer regulador; urea de rendimiento en EC 30, con azufre y potasio','HRN'],[31,31,'#B5DB84','Primer nudo','Segundo regulador y primer fungicida','RF'],[32,32,'#A3D16B','Segundo nudo','Tercer regulador y segundo fungicida','RF'],[37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera y último regulador; insecticida si hay pulgones','FRI'],[39,45,'#E8D9A8','Hoja bandera · vaina','Urea de calidad','N'],[49,65,'#F2C14E','Espiga y floración','Sin fungicida salvo alerta','❄']],
+ 2:[[0,9,'#C9B79C','Siembra','Herbicida preemergente y fertilización de siembra','H'],[10,13,'#9CC9E8','Segundo sello · 2 hojas','Segundo sello de herbicida y primera urea','HN'],[21,25,'#D9E8C4','Macolla','Urea de macolla (entre EC 21 y 25, como máximo EC 29)','N'],[25,31,'#E3D3E0','Graminicida','Graminicida para avenilla y ballica, siempre en aplicación separada: nunca junto con regulador ni fungicida (si hay avenilla); entre EC 25 y 31, como máximo EC 32','G',26.5],[29,30,'#C5E0A5','Fin de macolla','Herbicida de hoja ancha y primer regulador; urea de rendimiento en EC 30','HRN'],[32,32,'#A3D16B','Segundo nudo','Segundo regulador y fungicida','RF'],[37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera','F'],[49,65,'#F2C14E','Espiga y floración','Sin fungicida salvo alerta','❄']],
+ 1:[[0,9,'#C9B79C','Siembra','Herbicida preemergente y fertilización de siembra','H'],[12,13,'#9CC9E8','2 hojas','Primera urea','N'],[30,32,'#A3D16B','Encañado','Una pasada: herbicida de hoja ancha, regulador si hace falta y fungicida en EC 32; segunda urea en EC 30','HRFN'],[37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera','F'],[49,65,'#F2C14E','Espiga y floración','Sin fungicida salvo alerta','❄']]};
+const PLN={3:'intensivo',2:'intermedio',1:'básico'};
+function trigoPlan(c){const g=((M.V[String(c.v||'').toLowerCase()]||{}).g)||'';const cy=/semitard|otros|Triticale/.test(g)?1.5:/tardío/.test(g)?2:/precoz/.test(g)?1:/alternativo/.test(g)?0:1.5;
+ const lc=String(P.loc||''),zn=/Los Lagos|Los Ríos/.test(lc)?2:/Precordillera/.test(lc)?1:0;const m=+(c.s||'').slice(5,7),d=+(c.s||'').slice(8,10),sw=(m<5||m==5&&d<=31)?.5:m>=8?-.5:0;
+ const sc=cy+zn+sw,lv=sc>=3.5?3:sc>=2?2:1;return {lv,txt:`Plan ${PLN[lv]}: ${g?g.toLowerCase():'trigo'} en zona ${['más seca','intermedia','húmeda'][zn]}${sw>0?', siembra temprana':sw<0?', siembra tardía':''}.`}}
+const WTT=[[0,9,'#C9B79C','Siembra','Herbicida preemergente y fertilización de siembra','H'],[10,13,'#9CC9E8','Segundo sello · 2 hojas','Segundo sello de herbicida y primera urea','HN'],[21,25,'#D9E8C4','Macolla','Urea de macolla (entre EC 21 y 25, como máximo EC 29)','N'],[25,31,'#E3D3E0','Graminicida','Graminicida para avenilla y ballica, siempre en aplicación separada: nunca junto con regulador ni fungicida (si hay avenilla); entre EC 25 y 31, como máximo EC 32','G',26.5],[29,30,'#C5E0A5','Fin de macolla','Herbicida de hoja ancha y primer regulador; urea de rendimiento en EC 30','HRN'],[32,32,'#A3D16B','Segundo nudo','Primer fungicida (roya) y segundo regulador; antes de EC 32 el fungicida no tiene mayor sentido','RF'],[37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera y último regulador; insecticida si hay pulgones','FRI']];
+const WIN={cereal:[
+ [0,9,'#C9B79C','Siembra','Herbicida preemergente (primer sello) y fertilización de siembra con fósforo y algo de nitrógeno. La cal se aplica antes de sembrar, según el análisis de suelo','H'],
+ [10,13,'#9CC9E8','Segundo sello · hasta 2 hojas','Herbicida residual lo antes posible desde EC 11, sin helada al día siguiente ni lluvias fuertes en 48 horas. Primera urea al apuntar o con 2–3 hojas, según el plan','HN'],
+ [21,25,'#D9E8C4','Macolla','Urea de macolla (entre EC 21 y 25, como máximo EC 29)','N'],[25,31,'#E3D3E0','Graminicida','Graminicida para avenilla y ballica, siempre en aplicación separada: nunca junto con regulador ni fungicida; entre EC 25 y 31, como máximo EC 32','G',26.5],
+ [25,30,'#C5E0A5','Fin de macolla','Primer regulador y, si hace falta, herbicida de hoja ancha. Azufre, potasio y magnesio al terminar la macolla','RN'],
+ [30,32,'#B5DB84','Encañado','Regulador, primer fungicida y urea de rendimiento en EC 30; en EC 31–32, segundo regulador y fungicida, con el potasio','RFN'],
+ [37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera, último regulador si el cultivo viene vigoroso e insecticida si hay pulgones. Suele ir con nutrición foliar','FRI'],
+ [43,49,'#E8D9A8','Vaina engrosada','Nitrógeno de calidad, idealmente justo antes de una lluvia','N'],
+ [49,65,'#F2C14E','Espiga y floración','Etapa más sensible a heladas. En el plan normal no lleva fungicida; solo si hay una alerta de enfermedad','❄']],
+cebada:[
+ [0,9,'#C9B79C','Siembra','Herbicida preemergente (primer sello) y fertilización de siembra','H'],
+ [10,13,'#9CC9E8','Segundo sello · hasta 2 hojas','Herbicida residual desde EC 11, sin helada al día siguiente ni lluvias fuertes en 48 horas','HN'],
+ [21,25,'#D9E8C4','Macolla','Urea de macolla y, en EC 25, herbicida si quedan malezas','N'],
+ [25,31,'#E3D3E0','Graminicida','Graminicida para avenilla y ballica, siempre en aplicación separada: nunca junto con regulador ni fungicida; entre EC 25 y 31, como máximo EC 32','G',26.5],[29,31,'#C5E0A5','Fin de macolla','Primer regulador y herbicida de hoja ancha (como máximo en EC 31)','RN'],
+ [32,32,'#B5DB84','Segundo nudo','Primer fungicida (rincosporiosis y helmintosporiosis) junto con el regulador','RF'],
+ [37,39,'#8DC63F','Hoja bandera','Segundo fungicida para cerrar la cebada, último regulador e insecticida si hay pulgones','FRI'],
+ [49,65,'#F2C14E','Espiga y floración','Etapa más sensible a heladas','❄']],
+avena:[
+ [0,9,'#C9B79C','Siembra','Herbicida preemergente (primer sello) y fertilización de siembra','H'],
+ [10,13,'#9CC9E8','Segundo sello · hasta 2 hojas','Herbicida residual desde EC 11, sin helada al día siguiente ni lluvias fuertes en 48 horas','H'],
+ [21,25,'#D9E8C4','Macolla','Primera urea con la primera macolla (EC 21) y como máximo a fin de macolla (EC 25)','N'],
+ [25,30,'#C5E0A5','Fin de macolla','Primer regulador y, si hace falta, herbicida de hoja ancha','R'],
+ [30,32,'#B5DB84','Encañado','Segunda urea, como máximo en EC 31. Reguladores en EC 30 y EC 32 (la avena se tiende fácil). Monitorear oídio: no se usa fungicida de rutina en esta etapa','RN'],
+ [37,39,'#8DC63F','Hoja bandera','Fungicida de hoja bandera contra roya (el único del plan normal), último regulador e insecticida si hay pulgones','FRI'],
+ [49,65,'#F2C14E','Panoja y floración','Revisar roya en variedades sensibles; etapa más sensible a heladas','❄']],
+raps:[
+ [0,9,'#C9B79C','Siembra','Herbicidas preemergentes y fertilización de siembra','HN'],
+ [12,18,'#9CC9E8','2 a 8 hojas','Fungicida para phoma desde 2 hojas, repitiendo cada vez que salen unas 2 hojas nuevas, sobre todo antes de lluvia. Herbicida de postemergencia (BBCH 14) si hay malezas','FH'],
+ [19,31,'#D9E8C4','Roseta a 7 cm','Urea de roseta y de inicio de elongación: todo el fertilizante antes de los 7 cm. Graminicidas solo hasta los 5 cm','N'],
+ [32,35,'#B5DB84','Elongación desde 5 cm','Regulador desde los 5 cm, con efecto fungicida, y boro','RFN'],
+ [60,69,'#F2C14E','Floración','Fungicida para esclerotinia en plena flor, con boro; revisar pulgones. Período crítico de heladas','FN❄'],
+ [71,79,'#E8D9A8','Silicuas','Fungicida para alternaria e insecticida si hay plagas, para proteger todas las silicuas','FI'],
+ [85,89,'#C8B28A','Madurez','Desecante antes de la cosecha si madura disparejo','D']]};
+// Avena: solo 2 urea (sin contar la siembra), según la fecha de siembra (Tomás, 31-dic-2026)
+function avenaPlan(sw){const W=WIN.avena.map(r=>r.slice()),m=sw?+String(sw).slice(5,7):6,R=a=>W.find(r=>r[0]==a);
+ if(m<=5){R(21)[4]='Siembra temprana: la primera urea va más tarde, hacia fin de macolla (EC 25)';R(30)[4]='Segunda urea, como máximo en EC 31. Reguladores en EC 30 y EC 32 (la avena se tiende fácil). Monitorear oídio: no se usa fungicida de rutina en esta etapa'}
+ else if(m>=7){const a=R(10);a[3]='Segundo sello · 2 hojas';a[4]='Herbicida residual desde EC 11, sin helada al día siguiente ni lluvias fuertes en 48 horas. Siembra tardía: primera urea con 2 hojas (EC 12)';a[5]='HN';R(21)[4]='Segunda urea entre la primera macolla (EC 21) y como máximo EC 31';const e=R(30);e[4]='Reguladores en EC 30 y EC 32 (la avena se tiende fácil); la segunda urea, si no se hizo antes, como máximo en EC 31. Monitorear oídio: no se usa fungicida de rutina en esta etapa';e[5]='R'}
+ return W}
+const SHOW={cereal:[25,30,31,32,37,39,49,55,61,65,75],raps:[12,14,16,18,19,30,32,33,35,50,60,65,69,79,85,87,89]};
+const P80=M.P80;
+function cardM(c){const sow=dayOf(c.s),L=stagesM(c.v,sow),fao=faoN(c.v);const z0=new Date(M.season+'-03-01T12:00');const fd=d=>{const x=new Date(z0.getTime()+d*864e5);return x.getDate()+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][x.getMonth()]};
+ const pot=c.pot?`<p class="pot">Potrero ${esc(c.pot)}</p>`:'';const head=`${pot}<div class="t"><b>Maíz silo</b><span>FAO ${fao} · siembra ${esc(fmt(c.s))}</span></div>`;
+ if(sow>HOY)return `<div class="mk rv">${head}<p class="nx">Aún no sembrado: faltan ${aprox(sow-HOY).replace('aprox. ','')}. Sembrar con el suelo sobre 10 °C.</p></div>`;
+ let cur=L[0];L.forEach(x=>{if(x.day<=HOY)cur=x});const nx=L.find(x=>x.day>HOY);const sil=L[L.length-1];
+ const PL=[[0,9,'Siembra','Herbicida preemergente y fertilización de siembra; sembrar con el suelo sobre 10 °C','HN'],[9,16,'Emergencia a V6','Último momento para aplicar herbicidas: V6. Herbicida post-emergente desde la emergencia y como máximo hasta V6; cuidado con la radiación alta y las mezclas con mucho aceite','H'],[13,17,'V3 a V7','Nitrógeno y potasio antes de V6–V7','N'],[20,65,'V10 a floración','Crecimiento rápido: el período más sensible a la falta de agua',''],[85,85,'Cosecha para silo','Con ½ a ⅔ de línea de leche (aprox. 32–35% de materia seca)','']];
+ const dOf=e=>{const x=L.find(y=>y.e>=e);return x?x.day:sil.day};
+ const rows=PL.map(([a,b,t,tx,cd])=>{const d1=dOf(a),d2=dOf(b),past=d2<HOY-3;return `<li style="display:block"><div style="display:flex;align-items:center;gap:8px"><span style="display:flex;gap:1px;flex:none;min-width:22px">${[...cd].map(ch=>`<b class="lt" style="background:${LC[ch]}">${ch}</b>`).join('')||'<b class="lt" style="background:#9aa">·</b>'}</span><span style="flex:1"><b style="font-weight:800">${esc(t)}</b></span><span class="w" style="flex:none">${past?'hecho':fd(d1)+(d2>d1?' – '+fd(d2):'')}</span></div>${past?'':`<small style="display:block;margin-top:3px">${esc(tx)}</small>`}</li>`}).join('');
+ // plantitas de maíz
+ const W=360,cw=W/MZK.length,BY=96;const hs={0:4,9:10,13:18,16:30,20:48,65:66,75:68,85:68};const LD=MZK.map(e=>L.find(x=>x.e>=e)||L[L.length-1]);const pos=(()=>{let i=0;LD.forEach((x,j)=>{if(x.day<=HOY)i=j});const n=LD[i+1];return n?i+Math.min(1,Math.max(0,(HOY-LD[i].day)/Math.max(1,n.day-LD[i].day))):i})();
+ const pl=MZK.map((e,i)=>{const x=cw*i+cw/2,h=hs[e],done=i<=pos,col=done?'#3E8E2F':'#B9D3A8';let g=`<line x1="${x}" y1="${BY}" x2="${x}" y2="${BY-h}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`;const nl=e==0?0:Math.min(5,Math.max(1,Math.round(h/12)));for(let k=0;k<nl;k++){const y=BY-h*(0.25+k*0.7/nl),sd=k%2?1:-1;g+=`<path d="M${x} ${y} q ${sd*9} -6 ${sd*15} 2" stroke="${col}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`}
+  if(e>=65)g+=`<path d="M${x} ${BY-h} l -4 -7 M${x} ${BY-h} l 4 -7 M${x} ${BY-h} l 0 -8" stroke="${done?'#C9A227':'#E3D39A'}" stroke-width="2" stroke-linecap="round"/><ellipse cx="${x+5}" cy="${BY-h*0.45}" rx="3.2" ry="7" fill="${e>=85?'#E2B13C':done?'#F2D36B':'#F4E7B5'}"/>`;
+  if(e==0)g=`<ellipse cx="${x}" cy="${BY-3}" rx="4" ry="2.6" fill="#E2B13C"/>`;
+  return g+`<text x="${x}" y="${BY+13}" text-anchor="middle" font-size="10" font-weight="700" fill="#333">${MZL[e]}</text><text x="${x}" y="${BY+24}" text-anchor="middle" font-size="9" fill="#777">${LD[i].miss?'no llega':fd(LD[i].day).replace(' ','/').replace(/\/([a-z]+)/,(m,a)=>'/'+(['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'].indexOf(a)+1))}</text>`}).join('');
+ const hx=cw*pos+cw/2;const svg=`<svg class="pl" viewBox="0 0 ${W} ${BY+30}" width="100%" role="img" aria-label="Desarrollo del maíz"><line x1="0" y1="${BY}" x2="${W}" y2="${BY}" stroke="#C9B79C" stroke-width="3"/>${pl}<line x1="${hx}" y1="8" x2="${hx}" y2="${BY}" stroke="#111" stroke-width="1.5" stroke-dasharray="3 3"/><rect x="${hx-14}" y="0" width="28" height="13" rx="6" fill="#111"/><text x="${hx}" y="10" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">hoy</text></svg>`;
+ const late=sil.day>dayOf((+M.season+1)+'-04-30');
+ return `<div class="mk rv">${head}<div class="now"><span class="ec">${MZL[cur.e]}</span><span class="nm">${cur.e?MZN[cur.e]+' · BBCH '+mzB(cur.e):'sembrado '+hace(HOY-sow)+' · BBCH 0'}</span></div>${nx&&!nx.miss?`<p class="nx">Próximo: <b>${MZL[nx.e]}</b> · ${MZN[nx.e]} — <b>${aprox(nx.day-HOY)}</b></p>`:''}${sil.miss?`<p class="mzh">🌽 <b style="color:#B3261E">No alcanza el punto de silo en un año normal.</b> <span>Con FAO ${fao} sembrado el ${esc(fmt(c.s))}, al llegar las heladas de otoño quedaría aprox. en ${MZL[(L.filter(x=>!x.miss).pop()||L[0]).e]} (${MZN[(L.filter(x=>!x.miss).pop()||L[0]).e]}). Considerar un FAO más bajo o una siembra más temprana; conversarlo con su asesor.</span></p>`:''}${sil.miss?'':`<p class="mzh">🌽 Cosecha para silo: <b>aprox. ${fd(sil.day)}</b> <span>(${sil.day>HOY?'en '+aprox(sil.day-HOY).replace('aprox. ',''):'ya en fecha'})</span>${cur.e>=75&&cur.e<85?'<br><span>Revisar la línea de leche en terreno cada semana: se cosecha con ½ a ⅔ de línea de leche.</span>':''}${late?'<br><b style="color:#B3261E">Llega tarde: riesgo de heladas de otoño antes de completar el llenado.</b>':''}</p>`}${fao>250?`<p class="sub" style="margin:4px 0 0;font-size:12px">FAO ${fao}: en el sur se siembra como máximo FAO 250; los FAO más altos son para la zona norte (Ñuble, Biobío). Nuestras curvas están calibradas entre FAO 180 y 250, así que sobre eso el cálculo es una extrapolación.</p>`:''}${svg}<details class="mas"><summary>Plan por etapa</summary><ul class="stl">${rows}</ul><p class="sub" style="margin:8px 0 0;font-size:12px">Estimado con grados-día (base 6 °C) desde la siembra y la temperatura normal de la zona; umbrales por FAO de la simulación PBB con datos INIA de Osorno, Purranque y Río Bueno. Confirmar el estado en terreno con su asesor.</p></details></div>`}
+// Madurez fisiológica y cosecha estimadas (Tomás, 28-dic-2026): desde los boletines de diciembre (diciembre a marzo).
+// Cereales: el modelo llega a EC 83; EC 85 se extrapola con el ritmo de llenado (EC 75→83). Cosecha: EC 85 + 15 días (trigo, triticale) o + 12 (avena, cebada).
+// Raps: BBCH 87 (madurez fisiológica) y 89 (cosecha) salen directo del modelo.
+const fdM=d=>{const x=new Date(new Date(M.season+'-03-01T12:00').getTime()+d*864e5);return x.getDate()+' '+MES[x.getMonth()]};
+// Fechas clave según el modelo (Tomás, 28-dic-2026): espigadura, floración, madurez fisiológica y cosecha, aunque no haya aplicación.
+// Calibración con el Campex PBB Vilcún (Tomás, 28-dic-2026). El llenado de grano se ajusta mejor a una suma térmica que a días fijos:
+// de inicio de espigadura (EC 51) a madurez fisiológica hacen falta ~940 °C·día (base 0) en trigo de invierno, igual en 2022-23 (cálida y seca, 62 días)
+// que en 2023-24 (fresca y más lluviosa, 69 días); dentro de una temporada, las variedades que espigan tarde llenan más rápido (r = −0,71).
+// Cosecha: días desde madurez fisiológica, según el Campex y la experiencia del equipo (cebada en Osorno ~15 ene).
+const CXG={'Trigo invierno':[940,6],'Trigo alternativo':[870,4],'Trigo primaveral':[900,3],'Cebada primaveral':[735,10],'Avena':[775,8],'Triticale':[980,10]};
+function gddHasta(d0,meta){const z=M.Z[MZ()]||M.Z['Osorno norte'],N=z.norm;const tm=d=>{const x=((d-15)/30.42%12+12+2)%12,i=Math.floor(x),f=x-i;return N[i]*(1-f)+N[(i+1)%12]*f};let g=0,d=d0;while(g<meta&&d<d0+150){g+=Math.max(0,tm(d));d++}return d}
+function fechasM(c,L,raps){const g=e=>{const x=L.find(y=>y.e==e);return x?x.day:null};
+ if(raps){const pf=g(65);if(pf==null)return{esp:null,flo:g(60),pf:null,mf:null,co:null};const mf=gddHasta(pf,840);return{esp:null,flo:g(60),pf,mf,co:mf+20,lm:'BBCH 87',src:'raps',rl:7,rh:21}} // raps: madurez fisiológica (semilla ~35–45 % de humedad) = 840 °C·día (base 0) desde plena floración, calibrado a «cerca de Navidad» en Osorno (equipo PBB); cosecha directa ~20 días después (la semilla pierde 2–3 % de humedad por día con buen tiempo, menos con tiempo fresco y húmedo)
+ const a=L.filter(x=>x.e<=51).pop(),b=L.find(x=>x.e>=51);if(!a||!b)return{};const d51=b.e==a.e?a.day:Math.round(a.day+(b.day-a.day)*(51-a.e)/(b.e-a.e));
+ let gr='';try{gr=(stages(c.k,c.v,dayOf(c.s))||{}).g||''}catch(e){}const k=gr.startsWith('Trigo invierno')?'Trigo invierno':gr=='Trigo alternativo'?'Trigo alternativo':c.k=='Cebada'?'Cebada primaveral':c.k=='Avena'?'Avena':c.k=='Triticale'?'Triticale':'Trigo invierno';
+ const[gm,dc]=CXG[k];const m89=gddHasta(d51,gm); // el Campex anota «madurez fisiológica» como EC 89 (grano maduro); la madurez fisiológica propiamente tal (EC 85–87) ocurre ~8 días antes
+ return{esp:g(55),flo:g(65),pf:null,mf:m89-8,co:m89+dc,lm:'EC 85–87',src:'campex'}}
+function keyD(c,L,raps){const F=fechasM(c,L,raps);const it=[];const st=d=>d==null?'':d<HOY-2?`<span class="w">pasó (${fdM(d)})</span>`:`<span class="w">${fdM(d)} · ${aprox(d-HOY)}</span>`;
+ if(F.esp!=null)it.push(['Espigadura (EC 55)',F.esp]);if(raps&&F.flo!=null)it.push(['Inicio de floración (BBCH 60)',F.flo]);if(raps&&F.pf!=null)it.push(['Plena floración (BBCH 65)',F.pf]);if(!raps&&F.flo!=null)it.push(['Floración (EC 65)',F.flo]);
+ if(F.mf!=null)it.push([`Madurez fisiológica${F.lm?' ('+F.lm+')':''}`,F.mf]);
+ if(!it.length&&F.co==null)return '';
+ return `<p class="lbl" style="font-size:17px;margin:14px 0 4px">Fechas clave según el modelo</p><ul class="kd">${it.map(([t,d])=>`<li><span>${t}</span>${st(d)}</li>`).join('')}${F.co!=null?`<li class="kdc"><span>Cosecha estimada</span>${st(F.co)}</li>`:''}</ul><p class="sub" style="margin:4px 0 0;font-size:12px">${F.src=='raps'?'Raps: madurez fisiológica por suma térmica desde plena floración (840 °C·día), ajustada con la experiencia del equipo PBB (cerca de Navidad en Osorno para siembras de abril); un fin de primavera más caluroso la adelanta. Cosecha unos 20 días después: es lo que demora el grano en secarse desde cerca de 40 % de humedad hasta humedad de trilla, más con tiempo fresco o lluvioso.':'Madurez y cosecha: suma térmica desde inicio de espigadura calibrada con el Campex PBB Vilcún (2021-22 a 2023-24), con la temperatura de la zona; la madurez fisiológica (EC 85–87) se toma 8 días antes del grano maduro (EC 89) que anota el Campex. Un verano más caluroso la adelanta y uno más fresco la atrasa.'}</p>`}
+function madu(c,L,raps,sow){const mo=+String(M.hoy).slice(5,7);if(!(mo==12||mo<=3))return '';
+ const z0=new Date(M.season+'-03-01T12:00'),fd=d=>{const x=new Date(z0.getTime()+d*864e5);return x.getDate()+' '+MES[x.getMonth()]};const F=fechasM(c,L,raps);let dm=F.mf,dc=F.co;const lab=F.lm||'';
+ if(dm==null||dc==null)return '';const ic=raps?'🌼':'🌾';
+ if(dc<HOY-3)return `<p class="mzh">${ic} Cosecha estimada: <b>${fd(dc)}</b> <span>(según el modelo ya debería estar cosechado)</span></p>`;
+ return `<p class="mzh">${ic} Madurez fisiológica${lab?' ('+lab+')':''}: <b>${dm<=HOY?'ya alcanzada':'aprox. '+fd(dm)}</b><br>Cosecha: <b>aprox. ${fd(dc)}</b> <span>(${dc>HOY?'en '+aprox(dc-HOY).replace('aprox. ',''):'ya en fecha'})</span></p>`}
+function card(c){
+ const raps=c.k=='Raps';const sow=dayOf(c.s);const r=raps?{list:stages('Raps',c.v,sow)}:stages(c.k,c.v,sow);const L=r.list;if(c.shift)L.forEach(x=>x.day+=c.shift);
+ const NM=raps?RN:ZN,pre=raps?'BBCH':'EC';
+ let cur=L[0],nx=null;L.forEach((s,i)=>{if(s.day<=HOY)cur=s});const ci=L.indexOf(cur);nx=L.slice(ci+1).find(s=>NM[s.e]);
+ let early=null;if(sow>HOY)early=`<div class="mk rv"><div class="t"><b>${esc(c.k)} ${esc(vname(c.v))}</b><span>siembra ${esc(fmt(c.s))}</span></div><p class="nx">Aún no sembrado: faltan ${aprox(sow-HOY).replace('aprox. ','')}.</p>`;
+ const em=L.find(s=>s.e>0);if(!early&&HOY<em.day)early=`<div class="mk rv"><div class="t"><b>${esc(c.k)} ${esc(vname(c.v))}</b><span>sembrado ${esc(fmt(c.s))}</span></div><div class="now"><span class="ec">${HOY-sow<=0?'Siembra':'Sembrado'}</span><span class="nm">${HOY-sow<=0?'hoy':hace(HOY-sow).replace('hace','hace')}</span></div><p class="nx">Próximo: <b>${pre} ${em.e}</b> · emergencia — <b>${aprox(em.day-HOY)}</b></p>`;
+ const hd=L.find(s=>s.e==(raps?65:55)&&s.day>HOY);const ref=hd||nx||cur;const adv=ref.norm-ref.day;const what=hd?(raps?'floración':'espigadura'):'el próximo estado';
+ const badge=adv>=2?`<span class="zd ad" title="Respecto de un año normal, para ${what}">▲ Adelantado aprox. ${adv} días</span>`:adv<=-2?`<span class="zd at">▼ Atrasado aprox. ${-adv} días</span>`:`<span class="zd no">● Normal para la fecha</span>`;
+ const TP=c.k=='Trigo'?trigoPlan(c):null;const W0=(TP?WTR[TP.lv]:c.k=='Triticale'?WTT:(raps?WIN.raps:c.k=='Avena'?avenaPlan(c.s):WIN[c.k=='Cebada'?'cebada':'cereal'])).map(w=>[...w.slice(0,5),(w[5]||'').replace('❄',''),...w.slice(6)]).filter(w=>w[5]),L0=[{e:0,day:sow},...L.filter(x=>x.e>0)],dE=e=>{const s=L0.find(x=>x.e==e);if(s)return s.day;const a=L0.filter(x=>x.e<e).pop(),b=L0.find(x=>x.e>e);return a&&b?Math.round(a.day+(b.day-a.day)*(e-a.e)/(b.e-a.e)):null};
+ // Condicionales (Tomás, 21-dic-2026): fungicida extra en EC 33 solo con septoria pronosticada; regulador de hoja bandera solo con buena humedad desde EC 32
+ const wrC=D.meta.res0!=null?D.meta.res0/200:null,mmC=(D.fc||[]).reduce((s,d)=>s+(d.mm||0),0),eNow=cur?cur.e:0;
+ const condR=!raps&&eNow>=30&&wrC!=null&&(wrC>=.75||(wrC>=.6&&mmC>=25));
+ const d33=dE(33),wet33=d33==null?0:(D.fc||[]).filter((d,i)=>{const dd=HOY+i;return dd>=d33-2&&dd<=d33+3&&(d.mm||0)>=1}).length;
+ const condS=c.k=='Trigo'&&eNow>=31&&eNow<33&&wet33>=2;
