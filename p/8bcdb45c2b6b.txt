@@ -1,0 +1,99 @@
+     e.style.transformBox='fill-box';e.style.transformOrigin='0 50%';
+     e.animate([{transform:'scaleX(0)',opacity:0},{transform:'scaleX(1)',opacity:1}],{duration:700,delay:60,easing:EZ,fill:'backwards'});
+    }
+    ri++;return}
+   if(t=='path'||t=='polyline'||t=='line'){
+    const st=cs.stroke,fi=cs.fill,fo=parseFloat(cs.fillOpacity);
+    const stroked=st&&st!='none'&&parseFloat(cs.strokeWidth)>0;
+    const filled=fi&&fi!='none'&&fo>0;
+    if(stroked&&!filled&&e.getTotalLength){
+     let L=0;try{L=e.getTotalLength()}catch(_){}
+     if(L>8){
+      const dash=cs.strokeDasharray;
+      if(dash&&dash!='none'){e.animate([{opacity:0},{opacity:1}],{duration:700,delay:500,fill:'backwards'});return}
+      e.style.strokeDasharray=L;e.style.strokeDashoffset=L;
+      const a=e.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:Math.min(1600,500+L*1.2),delay:150,easing:'ease-out',fill:'forwards'});
+      a.onfinish=()=>{e.style.strokeDasharray='';e.style.strokeDashoffset='';a.cancel()};
+      return}
+    }
+    if(filled){ // áreas: aparecen después de la línea
+     e.animate([{opacity:0},{opacity:1}],{duration:900,delay:450,easing:'ease-out',fill:'backwards'});return}
+    return}
+   if(t=='circle'||t=='image'||t=='use'){
+    e.style.transformBox='fill-box';e.style.transformOrigin='50% 50%';
+    e.animate([{transform:'scale(0)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.7},{transform:'scale(1)',opacity:1}],{duration:500,delay:700+Math.random()*350,easing:EZ,fill:'backwards'});return}
+   if(t=='text'){e.animate([{opacity:0},{opacity:1}],{duration:500,delay:550,fill:'backwards'})}
+  });
+ }
+ // --- Barras HTML (alto o ancho en %): crecen hasta su valor ---
+ function barAnim(e,i){
+  const s=e.style;
+  if(s.height&&/%$/.test(s.height)&&parseFloat(s.height)>0){
+   e.animate([{height:'0%'},{height:s.height}],{duration:700,delay:100+i*45,easing:EZ,fill:'backwards'})}
+  else if(s.width&&/%$/.test(s.width)&&parseFloat(s.width)>0&&parseFloat(s.width)<100){
+   e.animate([{width:'0%'},{width:s.width}],{duration:800,delay:100+i*45,easing:EZ,fill:'backwards'})}
+ }
+ // --- Números grandes: cuentan hasta su valor ---
+ function countUp(e){
+  const txt=e.textContent.trim(),m=txt.match(/^(-?)(\d{1,4})([.,]\d)?$/);if(!m)return;
+  const fin=parseFloat(txt.replace(',','.')),dec=m[3]?1:0,sep=m[3]?m[3][0]:',';
+  const t0=performance.now(),D=900;
+  const step=t=>{const k=Math.min(1,(t-t0)/D),v=fin*(1-Math.pow(1-k,3));e.textContent=dec?v.toFixed(1).replace('.',sep):String(Math.round(v));if(k<1)requestAnimationFrame(step);else e.textContent=txt};
+  e.textContent=dec?(0).toFixed(1).replace('.',sep):'0';requestAnimationFrame(step);
+ }
+ // --- Listas, filas y tarjetas: entran escalonadas ---
+ function stagger(list){
+  list.forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:450,delay:80+Math.min(i,12)*60,easing:EZ,fill:'backwards'}));
+ }
+ function run(el){
+  if(el.dataset.anim)return;el.dataset.anim=1;
+  if(el.tagName=='svg'||el.tagName=='SVG'){svgAnim(el);return}
+  if(el.dataset.kind=='bar'){barAnim(el,+el.dataset.i||0);return}
+  if(el.dataset.kind=='num'){countUp(el);return}
+  if(el.dataset.kind=='list'){stagger([...el.children].filter(vis));return}
+ }
+ const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);run(x.target)}}),{threshold:.2,rootMargin:'0px 0px -8% 0px'});
+ function scan(root){
+  root=root||document;
+  root.querySelectorAll('svg').forEach(s=>{if(s.dataset.anim||s.dataset.seen||!vis(s))return;const r=s.getBoundingClientRect();if(r.width<60||r.height<18)return;s.dataset.seen=1;io.observe(s)});
+  // barras HTML: hermanos con alto/ancho en %
+  const groups=new Map();
+  root.querySelectorAll('[style*="height"],[style*="width"]').forEach(e=>{
+   if(e.dataset.seen||e.closest('svg')||e.tagName=='INPUT'||!vis(e))return;
+   const s=e.style;if(!(/%$/.test(s.height||'')||(/%$/.test(s.width||'')&&parseFloat(s.width)<100)))return;
+   const p=e.parentElement;if(!groups.has(p))groups.set(p,[]);groups.get(p).push(e)});
+  groups.forEach(arr=>arr.forEach((e,i)=>{e.dataset.seen=1;e.dataset.kind='bar';e.dataset.i=i;io.observe(e)}));
+  // listas y tablas
+  root.querySelectorAll('ul,ol,tbody,.d3row,.alx').forEach(l=>{if(l.dataset.seen||!vis(l)||l.children.length<2||l.closest('nav'))return;if(l.tagName=='DETAILS')return;l.dataset.seen=1;l.dataset.kind='list';io.observe(l)});
+  // números grandes
+  root.querySelectorAll('b,strong,span,div').forEach(e=>{
+   if(e.dataset.seen||e.children.length||!vis(e)||e.closest('nav,svg,button,summary'))return;
+   const t=e.textContent.trim();if(!/^-?\d{1,4}([.,]\d)?$/.test(t))return;
+   if(parseFloat(getComputedStyle(e).fontSize)<22)return;
+   e.dataset.seen=1;e.dataset.kind='num';io.observe(e)});
+ }
+ window.pbbAnimScan=scan;
+ const go=()=>scan(document);
+ if(document.readyState=='complete')setTimeout(go,60);else window.addEventListener('load',()=>setTimeout(go,60));
+ // contenido que se abre después (Ver más, detalles del clima, etc.)
+ document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName=='DETAILS'&&d.open)setTimeout(()=>{d.querySelectorAll('[data-seen]').forEach(x=>{if(!x.dataset.anim){io.unobserve(x);delete x.dataset.seen}});scan(d)},30)},true);
+ // contenido que se dibuja más tarde
+ let tm=null;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(go,120)}).observe(document.body,{childList:true,subtree:true});
+})();
+
+</script><script>(function(){var done=false;function run(L){if(done)return;done=true;if(L&&L.hoy)window.LIVE=L;var s=document.createElement("script");s.text=document.getElementById("pbbmain").textContent;document.body.appendChild(s)}try{fetch("live.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(run,function(){run(null)})}catch(e){run(null)}setTimeout(function(){run(null)},5000)})()</script>
+<div id="pwa-off" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#FFF1DB;border-bottom:3px solid #E07A1F;font:700 13px Archivo,sans-serif;padding:6px 10px;text-align:center">Sin conexión: está viendo la última versión guardada. El pronóstico puede estar desactualizado.</div>
+<div id="pwa-inst" style="display:none;position:fixed;left:10px;right:10px;bottom:84px;z-index:9998;background:#0B6B33;color:#fff;border-radius:8px;padding:10px 12px;font:15px/1.35 Archivo,sans-serif;box-shadow:0 4px 16px #0004"><b>Instale PBB al día en su teléfono</b><br><span id="pwa-txt"></span><div style="margin-top:8px;display:flex;gap:8px"><button id="pwa-ok" style="flex:1;background:#8DC63F;border:0;border-radius:6px;padding:10px;font:800 15px Archivo,sans-serif;color:#0B3B1C">Instalar</button><button id="pwa-no" style="background:transparent;border:1px solid #fff8;border-radius:6px;padding:10px 14px;color:#fff;font:700 14px Archivo,sans-serif">Ahora no</button></div></div>
+<script>
+{const V="4a9e371010";
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+const off=document.getElementById('pwa-off');const upd=()=>{off.style.display=navigator.onLine?'none':'block'};addEventListener('online',upd);addEventListener('offline',upd);upd();
+const box=document.getElementById('pwa-inst'),txt=document.getElementById('pwa-txt'),ok=document.getElementById('pwa-ok');
+const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let no=false;try{no=localStorage.getItem('pwa-no')==='1'}catch(e){}
+let ev=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(!st&&!no){txt.textContent='Queda con su ícono, se actualiza solo y se puede ver sin señal.';box.style.display='block'}});
+ok.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null}box.style.display='none'};
+document.getElementById('pwa-no').onclick=()=>{box.style.display='none';try{localStorage.setItem('pwa-no','1')}catch(e){}};
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(ios&&!st&&!no){txt.textContent='En Safari toque el botón Compartir (cuadro con flecha) y luego «Agregar a pantalla de inicio».';ok.style.display='none';box.style.display='block'}}
+</script>
+</body>
+</html>
