@@ -1,0 +1,23 @@
+{
+ "semana": "2026-12-28",
+ "fecha": "semana del 28 de diciembre",
+ "temporada": {
+  "src": "Equipo PBB",
+  "s": "Diciembre viene muy lluvioso para la época y la temporada ya suma la mayor lluvia desde marzo de los últimos 17 años. En terreno se ven muchos cultivos tendidos y, con el grano llenándose, el riesgo pasa a la calidad: brotado, Falling Number bajo y avena manchada. Los cultivos ya cerraron sus aplicaciones; la atención está en preparar la cosecha y la próxima temporada.",
+  "l": [
+   "El Niño histórico: la Dirección Meteorológica pronostica lluvias bajo lo normal en el sur. En los veranos El Niño de las estaciones INIA entre Yungay y Remehue, enero y febrero fueron más secos, lo que favorece la cosecha; la segunda quincena de diciembre y la primera de enero, no. Es una tendencia, no una certeza.",
+   "Buen momento para recorrer y anotar cada potrero (malezas, enfermedades, suelo, mal del pie) en las planillas de rotación, y empezar a planificar el encalado.",
+   "El control de ballica parte en la cosecha: pasadas muy superficiales después de cosechar para hacerla germinar. La avenilla, en cambio, no hay que enterrarla: más profunda, más años dura en el suelo.",
+   "Maíz: post-emergentes como máximo hasta V6, y cuidado con la radiación alta y las mezclas con mucho aceite.",
+   "Papa: alta presión de enfermedades; no alargar los intervalos entre aplicaciones."
+  ]
+ },
+ "terreno": {
+  "Trigo": "Llenando grano; muchos potreros tendidos por la lluvia y el viento. Seguir monitoreando.",
+  "Avena": "Algo de roya reincidente; potreros tendidos.",
+  "Cebada": "Llenando grano; si sigue la lluvia, riesgo de brotado y de mala calidad.",
+  "Raps": "Cerca de la cosecha: con lluvia y viento, riesgo de desgrane.",
+  "Maíz": "Muchos maíces llegando a V5: post-emergentes como máximo hasta V6."
+ },
+ "_nota": "Textos editoriales de la edición actual de PBB al día. Se cambian cada semana tras la revisión de Tomás; las secciones que no cambian se dejan igual."
+}
