@@ -1,0 +1,177 @@
+ const segs=(f)=>{const out=[];let s=null;hs.forEach((x,i)=>{const o=f(i);if(o&&s===null)s=i;if((!o||i==hs.length-1)&&s!==null){out.push([s,o?i+1:i]);s=null}});return out};
+ const at=(a,b)=>{const hc=(a+b)/2;return [X(hc),(Y(hc)+hz)/2]};
+ const isW=i=>{const c=fol(hs,i);return (c=='#E0614F'||c=='#F2C14E')&&hs[i].v>15},isL=i=>fol(hs,i)=='#7FAACF';
+ const ics=segs(isW).map(([a,b])=>{const[x,y]=at(a,b);return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" aria-label="viento"><circle r="12" fill="#fff" fill-opacity=".8"/>${G_WIND()}</g>`}).join('')+segs(isL).map(([a,b])=>{const[x,y]=at(a,b);return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" aria-label="hoja mojada"><circle r="12" fill="#fff" fill-opacity=".8"/>${G_LEAF()}</g>`}).join('');
+ const sk=SDAY[di]??2;const SBAR=SEG.map(([t,,x])=>t+': '+x);
+ const sbar=`<div style="background:${SEG[sk][1]};color:${sk==0||sk==4?'#fff':'#111'};font:700 12px Archivo,sans-serif;padding:5px 8px;margin-top:2px">${SBAR[sk]}</div>`;
+ return sbar0(`<svg viewBox="0 0 ${W} ${base+(win.length?58+win.length*20:62)}" width="100%" role="img" aria-label="Altura del sol y momentos para aplicar"><defs><clipPath id="${id}"><path d="${area}"/></clipPath>${fx}</defs><g clip-path="url(#${id})">${cells}${cellsFx}</g><path d="M${pts.join(' L')}" fill="none" stroke="#111" stroke-width="1.5"/><line x1="${L}" x2="${R}" y1="${hz.toFixed(1)}" y2="${hz.toFixed(1)}" stroke="#111" stroke-width="1" stroke-dasharray="3 2"/>${ticks}${ics}${sun(rise,'sale')}${sun(set,'se pone')}${noz}${win.length?wbar:`<text x="${W/2}" y="${base+50}" text-anchor="middle" style="font:700 12px Archivo,sans-serif;fill:#B3261E">Sin ventanas de 2 horas o más para aplicar</text>`}</svg>`,sbar)}
+function sbar0(svg,bar){return svg+bar}
+// Condiciones hora a hora (simuladas)
+if(!D.meta.hourly){$('hwrap').innerHTML=`<p class="lbl">Hora a hora</p><p class="sub" style="margin:0">${esc(D.meta.nohourly)}</p>`}else{const mk=(rain,rh,wind,tt)=>rain.map((r,i)=>({h:6+i,r,rh:rh[i],v:wind[i],t:tt[i]}));
+const H=D.hourly||[
+{d:'Hoy · lun 1',note:'16 mm',hs:mk([.6,.8,1,1.2,1,1,.8,1,1.2,1.4,1.2,1,1,.8,.8,.6],Array(16).fill(96),[18,20,22,24,26,26,25,24,22,22,21,20,18,17,16,15],[9,9,10,11,12,13,14,15,15,15,14,13,12,11,10,10])},
+{d:'Mañana · mar 2',note:'19 mm desde las 13 h',hs:mk([0,0,0,0,0,0,0,1.5,2,2.5,2,2,1.5,1.5,1,1],[97,96,93,90,84,80,78,90,95,96,96,96,96,96,96,96],[6,7,8,9,11,12,14,16,18,20,22,20,18,16,14,12],[8,8,9,10,12,13,14,14,13,13,12,12,11,11,10,10])},
+{d:'Miércoles 3',note:'4 mm de madrugada',hs:mk([.4,.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[98,97,96,94,92,90,78,72,66,62,60,62,70,80,86,90],[5,5,6,6,7,8,11,12,14,22,24,23,21,12,9,6],[7,7,8,9,11,13,15,16,17,17,17,16,15,13,11,10])}];
+// Rocío (Tomás, 22-dic-2026): al amanecer la hoja normalmente está mojada. Desde 1 h después de la puesta de sol hasta 2,5 h después de la salida se cuenta como hoja mojada por rocío, salvo con viento (15 km/h o más) o aire seco (humedad bajo 70%), que impiden que se forme.
+function sunRS(di){const lat=(LAT[(LOC[P.loc]||{}).r]||-40)*Math.PI/180,day=new Date(M.hoy+'T12:00');day.setDate(day.getDate()+(di||0));
+ const N=Math.round((day-new Date(day.getFullYear(),0,0))/864e5),dec=23.44*Math.PI/180*Math.sin(2*Math.PI*(284+N)/365);
+ const fs=(y,mo)=>{const d=new Date(y,mo-1,1);d.setDate(1+(7-d.getDay())%7);return d},y=day.getFullYear(),off=(day>=fs(y,9)||day<fs(y,4))?-3:-4,noon=12+73.0/15+off-(-7.7*Math.sin(2*Math.PI*(N-3)/365)+9.5*Math.sin(4*Math.PI*(N+10)/365))/60;
+ const H0=Math.acos(Math.max(-1,Math.min(1,-Math.tan(lat)*Math.tan(dec))))*12/Math.PI;return [noon-H0,noon+H0]}
+const dew=(hs,i)=>{const[r,st]=sunRS(hs.di),h=hs[i].h+.5;return (h<r+2.5||h>st+1)&&hs[i].v<15&&(hs[i].rh==null||hs[i].rh>=70)};
+const wet=(hs,i)=>hs[i].r>0||(i>0&&hs[i-1].r>0)||(i>1&&hs[i-2].r>0)||hs[i].rh>=90||dew(hs,i);
+const rainSoon=(hs,i)=>(hs[i+1]&&hs[i+1].r>0)||(hs[i+2]&&hs[i+2].r>0);
+const wc=v=>v>20?'#E0614F':v>15||v<3?'#F2C14E':'#8DC63F';
+const lc=(hs,i)=>hs[i].r>0?'#2C5F8A':wet(hs,i)?'#7FAACF':'#8DC63F';
+const fol=(hs,i)=>{if(hs[i].r>0)return '#2C5F8A';if(wet(hs,i))return '#7FAACF';if(hs[i].v>20)return '#E0614F';if(hs[i].v>15||hs[i].v<3||rainSoon(hs,i))return '#F2C14E';return '#8DC63F'};
+const span=(hs,f)=>{const ok=hs.map((x,i)=>f(i));const out=[];let s=null;ok.forEach((o,i)=>{if(o&&s===null)s=i;if((!o||i==ok.length-1)&&s!==null){const e=o?i:i-1;out.push(`${hs[s].h}–${hs[e].h+1} h`);s=null}});return out};
+if(D.meta.hourlynote)$('hrs').insertAdjacentHTML('beforebegin',`<p style="margin:8px 0 0;padding:6px 10px;background:#FFF1DB;border-left:5px solid #E07A1F;font-size:13px"><b>Boceto:</b> ${esc(D.meta.hourlynote)}</p>`);
+$('hrs').innerHTML=H.map((day,di)=>{const hs=day.hs;hs.di=di;const good=span(hs,i=>fol(hs,i)=='#8DC63F');const dry=hs.filter((x,i)=>!wet(hs,i)).length;const windy=span(hs,i=>hs[i].v>20);const tot=hs.reduce((a,x)=>a+x.r,0);
+ let res=good.length?`<b>Aplicar foliares: ${good.join(' y ')}</b>`:'<b>Aplicar foliares: sin buena ventana</b>';res+=` · ${dry} h con hoja seca`;if(windy.length)res+=` · viento fuerte ${windy.join(', ')}`;
+ res+=tot<=5&&!hs.slice(-1)[0].r?' · Herbicidas de suelo: sí':tot>10?' · Herbicidas de suelo: no (lluvia)':' · Herbicidas de suelo: con cuidado';
+ const row=(lab,fn)=>`<span${lab[0]=='='?' class="rl"':''}>${lab}</span>`+hs.map((x,i)=>`<i${fn(i)=='#2C5F8A'?' class="rn"':''} style="background-color:${fn(i)}" title="${x.h} h · ${x.t} °C · HR ${x.rh}% · viento ${x.v} km/h · ${x.r} mm"></i>`).join('');
+ return `<div class="hd"><div class="tl2" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font:700 19px Oswald,'Arial Narrow',sans-serif;text-transform:uppercase">${esc(day.d)}</b><span style="font-size:12px;color:var(--mut)">${esc(day.note)}</span></div><p class="res">${res}</p>${PS[di]&&PS[di][0]!='ok'?`<div style="display:flex;align-items:center;gap:8px;background:${PS[di][0]=='no'?'#F3DED3':'#FBF1D3'};border-left:5px solid ${PS[di][0]=='no'?'#6B3E1A':'#C9A227'};padding:6px 8px;margin:6px 0;font-weight:700;font-size:14px;line-height:1.25">${PS[di][0]=='no'?'<span class="trc" style="margin:0;flex:none"><i></i><b></b></span>Sin piso: suelo saturado, no se puede entrar con maquinaria este día.':'⚠ Piso húmedo: entrar con cuidado, riesgo de huellas y compactación.'}</div>`:''}${D.meta.arc?sunArc(hs,di,fol):''}<div class="hg"${D.meta.arc?' style="display:none!important"':''}>${row('Hoja',i=>lc(hs,i))}${row('Viento',i=>wc(hs[i].v))}<em class="hsep" aria-hidden="true"></em>${row('= Aplicar',i=>fol(hs,i)).replaceAll('<i class="rn" ','<i class="rz rn" ').replaceAll('<i style','<i class="rz" style')}<span></span>${hs.map(x=>`<span class="hh">${x.h%3==0?x.h+'h':''}</span>`).join('')}</div></div>`}).join('');}
+
+if($('dato')){const x=D.meta.dato;$('dato').innerHTML=x?`<div class="dato rv"><span class="k">💡 Dato agronómico de la semana</span><b class="t">${esc(x.t)}</b><p>${esc(x.x)}</p>${x.s?`<small>${esc(x.s)}</small>`:''}</div>`:`<div class="dato rv" style="border-left-style:dashed;background:#FFFBF0"><span class="k">💡 Dato agronómico de la semana</span><b class="t" style="color:#8a6500">Por definir</b><p>Espacio para un dato técnico o un resultado de algún estudio o del Campex, que se renueva cada lunes. Lo elige el equipo PBB.</p></div>`}
+$('fcsub').textContent=D.meta.fcsub;$('idt').textContent=D.meta.idt;$('idx').textContent=D.meta.idx;$('ids').textContent=D.meta.ids||'';
+
+// ¿Cómo ha sido la temporada? (17-dic-2026)
+if(D.SEA&&D.SEA.mm!=null){const S=D.SEA,pc=Math.round(100*S.mm/S.mmN),nf=x=>String(x).replace('.',',').replace('-','−'),ord=n=>n+'ª';
+ const lluvia=pc>=115?'más lluviosa que lo normal':pc<=85?'más seca que lo normal':'con lluvia normal',temp=S.tA==null?'':S.tA>=0.5?'más cálida':S.tA<=-0.5?'más fría':'con temperatura normal';
+ const head=`Temporada ${lluvia}${temp?` y ${temp}`:''}: ${S.mm} mm desde el 1 de marzo (${pc}% de lo normal; la ${ord(S.rank)} más lluviosa de ${S.of} años)${S.tA!=null?`, ${S.tA>0?'+':''}${nf(S.tA)} °C`:''}.`;
+ const til=(k,v,n)=>`<div><span>${k}</span><b>${v}</b><i>${n}</i></div>`;
+ const tiles=til('Lluvia',S.mm+' mm',`normal ${S.mmN} mm`)+til('Días con lluvia',S.dias,`normal ${S.diasN}`)+til('Días aptos para aplicar',S.apl,`normal ${nf(Math.round(S.aplN))}`)+(S.hel!=null?til('Días con helada',S.hel,`normal ${S.helN}`):til('Días aptos para sembrar',S.siem,`normal ${nf(Math.round(S.siemN))}`));
+ const L=[];
+ if(pc>=115)L.push('Más lluvia: más presión de enfermedades (septoria, phoma, roya) y más lavado de nitrógeno.');
+ if(pc<=85)L.push('Menos lluvia: los herbicidas de suelo rinden menos, hay menos enfermedades y conviene cuidar el agua del perfil.');
+ if(S.apl<=0.9*S.aplN)L.push(`Menos días aptos para aplicar que lo normal (${S.apl} contra ${nf(Math.round(S.aplN))}): probables aplicaciones y fertilizaciones atrasadas.`);
+ else if(S.apl>=1.1*S.aplN)L.push('Más días aptos para aplicar que lo normal: buena temporada para cumplir el programa.');
+ if(S.siem<=0.8*S.siemN)L.push(`Pocos días aptos para sembrar (${S.siem}; normal ${nf(Math.round(S.siemN))}): establecimiento atrasado o disparejo.`);
+ if(S.tA!=null&&S.tA>=0.5)L.push('Más cálida: cultivos adelantados, más pulgones y roya.');
+ if(S.tA!=null&&S.tA<=-0.5)L.push('Más fría: cultivos más lentos; el establecimiento se atrasa.');
+ if(S.hel!=null&&S.hel>=S.helN+5)L.push(`Más heladas que lo normal (${S.hel} días): cuidado con los post-emergentes.`);
+ if(S.hel!=null&&S.hel<=S.helN-5)L.push(`Menos heladas que lo normal (${S.hel} días contra ${S.helN}).`);
+ if(!L.length)L.push('Una temporada cercana a lo normal en lluvia, temperatura y ventanas de trabajo.');
+ $('sea').innerHTML=`${(S.kp&&S.kp.length)?`<p class="lbl" style="margin:14px 0 4px;font-size:17px">Momentos clave</p>`+S.kp.map(k=>{const r=k.n?k.v/k.n:1,bad=k.met=='cos'?r>=1.25:r<=0.8,good=k.met=='cos'?r<=0.75:r>=1.2;const st=good?['Buenas condiciones','#8DC63F']:bad?['Malas condiciones','#E0614F']:['Condiciones normales','#C9D3BD'];const MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],fd=x=>{const [d,m]=x.split('/');return d+' '+MESC[m-1]};return `<div style="display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--bor)"><span style="background:${st[1]}"></span><div><b style="font:700 16px Oswald,'Arial Narrow',sans-serif;text-transform:uppercase">${esc(k.name)}</b> <span style="font-size:12px;color:var(--mut)">${fd(k.a)} – ${fd(k.b)}${k.part?' · hasta hoy':''}</span><div style="font-size:14px"><b>${st[0]}:</b> ${k.v} ${esc(k.v==1?k.txt.replace('lluvias','lluvia').replace('días','día'):k.txt)} (normal ${nf(Math.round(k.n))}).</div></div></div>`}).join('')+`<p class="sub" style="margin:4px 0 0;font-size:12px">Día apto para sembrar: sin lluvia ese día ni más de 5 mm en los 3 anteriores. Día apto para aplicar: sin lluvia ese día ni 5 mm o más al día siguiente. Cosecha: lluvias de 20 mm o más en 5 días.</p>`:''}<p class="lbl" style="margin:12px 0 4px;font-size:17px">Qué significa</p><ul style="margin:0;padding-left:20px;font-size:15px">${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}
+// Clima: cuadro único quincena / temporada con íconos animados (20-dic-2026)
+if(D.SEA&&D.SEA.mm!=null&&D.SEA.q&&D.SEA.q.mm!=null){const S=D.SEA,Q=S.q,nf=x=>String(x).replace('.',',').replace('-','−'),MS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+ const fd=s=>{const d=new Date(s+'T12:00');return d.getDate()+' '+MS[d.getMonth()]};
+ const WX={
+  rain:'<svg viewBox="0 0 40 40" class="wx wx-rain"><path d="M11 21a7 7 0 0 1 1-13.9A9 9 0 0 1 29 9a6 6 0 0 1 0 12z" fill="#1F5F8B"/><g stroke="#4FA3E0" stroke-width="2.6" stroke-linecap="round"><line class="dr" x1="14" y1="25" x2="12" y2="30"/><line class="dr d2" x1="21" y1="25" x2="19" y2="30"/><line class="dr d3" x1="28" y1="25" x2="26" y2="30"/></g></svg>',
+  sun:'<svg viewBox="0 0 40 40" class="wx wx-sun"><g class="ry" stroke="#F2A900" stroke-width="3" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(a=>`<line x1="20" y1="4" x2="20" y2="9" transform="rotate(${a} 20 20)"/>`).join('')+'</g><circle cx="20" cy="20" r="8" fill="#FFC20E"/></svg>',
+  cloud:'<svg viewBox="0 0 40 40" class="wx"><circle cx="15" cy="15" r="6" fill="#FFC20E"/><path d="M12 30a6 6 0 0 1 1-11.9A8 8 0 0 1 28 19a5.5 5.5 0 0 1 0 11z" fill="#fff" stroke="#8a9aa8" stroke-width="1.5"/></svg>',
+  hot:'<svg viewBox="0 0 40 40" class="wx wx-pl"><rect x="16" y="5" width="8" height="21" rx="4" fill="#fff" stroke="#B3261E" stroke-width="2"/><circle cx="20" cy="29" r="7" fill="#E0614F"/><rect x="18.5" y="11" width="3" height="16" fill="#E0614F"/></svg>',
+  cold:'<svg viewBox="0 0 40 40" class="wx wx-pl"><rect x="16" y="5" width="8" height="21" rx="4" fill="#fff" stroke="#1F5F8B" stroke-width="2"/><circle cx="20" cy="29" r="7" fill="#4FA3E0"/><rect x="18.5" y="20" width="3" height="7" fill="#4FA3E0"/></svg>',
+  temp:'<svg viewBox="0 0 40 40" class="wx"><rect x="16" y="5" width="8" height="21" rx="4" fill="#fff" stroke="#555" stroke-width="2"/><circle cx="20" cy="29" r="7" fill="#8DC63F"/><rect x="18.5" y="15" width="3" height="12" fill="#8DC63F"/></svg>',
+  frost:'<svg viewBox="0 0 40 40" class="wx wx-pl"><g stroke="#1F5F8B" stroke-width="2.6" stroke-linecap="round">'+[0,60,120].map(a=>`<g transform="rotate(${a} 20 20)"><line x1="20" y1="6" x2="20" y2="34"/><path d="M16 9l4 4 4-4M16 31l4-4 4 4" fill="none"/></g>`).join('')+'</g></svg>',
+  frost0:'<svg viewBox="0 0 40 40" class="wx"><g stroke="#8a9aa8" stroke-width="2.4" stroke-linecap="round">'+[0,60,120].map(a=>`<line x1="20" y1="8" x2="20" y2="32" transform="rotate(${a} 20 20)"/>`).join('')+'</g></svg>',
+  noz:'<span class="wx wx-pl" style="display:grid;place-items:center">'+IC_NOZ(30).replace('margin:1px auto 0','margin:0')+'</span>',
+  noz0:'<span class="wx" style="display:grid;place-items:center">'+IC_NOZ(30).replace('margin:1px auto 0','margin:0').replace('class="nozp"','')+'</span>',
+  mud:'<span class="wx wx-pl" style="display:grid;place-items:center"><span class="trc" style="margin:0"><i></i><b></b></span></span>'};
+ const pct=(v,n)=>n?Math.round(100*v/n):100;
+ const badge=(txt,bg,fg)=>`<em style="background:${bg};color:${fg}">${txt}</em>`;
+ const rainT=(v,n,unit)=>{const p=pct(v,n),d=p-100;return d>=20?[WX.rain,badge(`▲ ${d}% más`,'#1F5F8B','#fff')]:d<=-20?[WX.sun,badge(`▼ ${-d}% menos`,'#A0521A','#fff')]:[WX.cloud,badge('normal','#fff','#3a5a1a')]};
+ const tT=a=>a>=0.5?[WX.hot,badge(`más cálido`,'#B3261E','#fff')]:a<=-0.5?[WX.cold,badge('más frío','#1F5F8B','#fff')]:[WX.temp,badge('normal','#fff','#3a5a1a')];
+ const hT=(h,n,k)=>h-n>=k?[WX.frost,badge(`▲ ${h-n} más`,'#1F5F8B','#fff')]:n-h>=k?[WX.frost0,badge(`▼ ${n-h} menos`,'#fff','#3a5a1a')]:[WX.frost0,badge('normal','#fff','#3a5a1a')];
+ const aT=(v,n)=>{const p=pct(v,n);return p>=115?[WX.noz,badge('▲ más ventanas','#2E7D32','#fff')]:p<=85?[WX.mud,badge('▼ menos ventanas','#E0614F','#fff')]:[WX.noz0,badge('normal','#fff','#3a5a1a')]};
+ let NY=0;const frq=v=>v==null?'':(NY&&v>=NY-.01)?`<u>el mayor en ${NY} años</u>`:v>=5?`<u>1 de cada ${Math.round(v)} años</u>`:'<u>se da seguido</u>';
+ const tile=(lab,val,sub,[ic,bd],fr)=>`<div class="cgt"><div class="cgtt"><span>${lab}</span>${ic}</div><b>${val}</b><i>${sub}</i>${bd}${frq(fr)}</div>`;
+ const sg=a=>(a>0?'+':'')+nf(Math.abs(a)<.05?'0,0':a.toFixed(1))+' °C';
+ const rows=[
+  ['Lluvia',x=>tile('Lluvia',x.mm+' mm','normal '+x.mmN+' mm',rainT(x.mm,x.mmN),(x.f||{}).mm)],
+  ['Días con lluvia',x=>tile('Días con lluvia',x.dias,'normal '+x.diasN,rainT(x.dias,x.diasN),(x.f||{}).dias)],
+  ['Temperatura',x=>x.tA==null?'<div class="cgt"></div>':tile('Temperatura',sg(x.tA),'respecto de lo normal',tT(x.tA),(x.f||{}).t)],
+  ['Heladas',(x,qq)=>x.hel==null?'<div class="cgt"></div>':tile('Días con helada',x.hel,'normal '+x.helN+(qq&&x.tmn!=null?` · mínima ${nf(x.tmn)} °C`:''),hT(x.hel,x.helN,qq?2:4),(x.f||{}).hel)],
+  ['Aplicar',x=>tile('Días aptos para aplicar',x.apl,'normal '+nf(Math.round(x.aplN)),aT(x.apl,x.aplN),(x.f||{}).apl)]];
+ const pc=pct(S.mm,S.mmN),ord=n=>n+'ª';
+ $('kpis').className='rv';
+ $('kpis').innerHTML=`<p class="sub" style="margin:0 0 6px">${esc(P.loc.replace(' · ',' – '))} · estación ${esc(S.rs)}${S.ts&&S.ts!==S.rs?` (temperatura de ${esc(S.ts)})`:''}, comparado con ${S.n} años.${S.n<8?' Registro corto: tomar como referencia.':''}</p>
+ <div class="cgrid"><div class="ch">${(new Date(Q.b)-new Date(Q.a))/864e5>16?"Este mes":"Esta quincena"}<small>${fd(Q.a)} – ${fd(Q.b)}</small></div><div class="ch">Desde el 1 de marzo<small>${S.rank==1?'la más lluviosa':S.rank==S.of?'la más seca':'la '+ord(S.rank)+' más lluviosa'} de ${S.of} años</small></div>${rows.map(([k,f])=>{NY=S.n+1;const q=f(Q,1)+f(S,0);NY=0;return q}).join('')}</div>`;
+}
+
+// Riesgos en cosecha (21-dic-2026): solo de diciembre a marzo, desplegable
+if(D.HAR&&$('harv')){const H=D.HAR;let T='20';
+ const col=p=>p==null?'#eee':p>=60?'#1F5F8B':p>=40?'#4F86B8':p>=25?'#8FB7DC':p>=10?'#C9DDF0':'#F2F6FA',fg=p=>p>=40?'#fff':'#111';
+ const lik=(n)=>{const t=+T;return n.fmax>=t?(n.fp>=70?['muy probable','#B3261E','#fff']:n.fp>=40?['probable','#E07A1F','#111']:['posible','#F2C14E','#111']):n.fmax>=t*.6?['poco probable','#C9DDF0','#111']:['muy poco probable','#EEF4E4','#3a5a1a']};
+ const draw=()=>{const P=H.P[T],PN=H.PN[T];
+  let g=`<div class="h"></div>`+H.q.map((q,j)=>`<div class="h${j==H.cur?' now':''}">${q}${j==H.cur?'<br><span style="color:#B3261E">ahora</span>':''}</div>`).join('');
+  H.st.forEach((s,i)=>{g+=`<div class="s">${s}</div>`+P[i].map((p,j)=>`<div class="c${j==H.cur?' now':''}" style="background:${col(p)};color:${fg(p)}"><b>${p==null?'–':p+'%'}</b><small>Niño ${PN[i][j]==null?'–':PN[i][j]+'%'}</small></div>`).join('')});
+  const nw=H.now.map(n=>{const pc=P[H.st.indexOf(n.st)][H.cur],ya=n.omax>=+T,[lt,lb,lf]=lik(n);
+   return `<div class="hvn"><b>${esc(n.st)}</b> · normalmente ${pc}% de los años<br>Ya cayó (${H.obsr}, ${esc(n.osrc)}): <b>${String(n.omax).replace('.',',')} mm</b> ${ya?'<em style="background:#B3261E;color:#fff">ya ocurrió</em>':'<em style="background:#EEF4E4;color:#3a5a1a">todavía no</em>'}<br>Pronóstico (${H.fcr}, ${esc(n.fsrc)}): <b>${String(n.fmax).replace('.',',')} mm</b>, lluvia hasta ${n.fp}% de probabilidad → <em style="background:${lb};color:${lf}">${lt}</em></div>`}).join('');
+  $('hvx').innerHTML=`<div class="hvt">${g}</div><p class="sub" style="margin:4px 0 8px">Más oscuro = más riesgo. "Niño": solo los 5 veranos El Niño del registro (${H.nino.map(y=>y+'-'+String(y+1).slice(2)).join(', ')}). El cuadro negro es la quincena actual.</p><p class="lbl" style="margin:10px 0 2px">Esta quincena (${H.q[H.cur]}): lo que va pasando y lo que viene</p>${nw}`};
+ $('harv').innerHTML=`<details class="hv rv"><summary><b>Riesgos en cosecha<small>Lluvias de cosecha por quincena, de la 2ª de diciembre a la 1ª de marzo</small></b><i>Ver</i></summary><div class="hvb">
+ <p style="margin:0 0 6px;font-size:14px">Probabilidad de que caiga una lluvia de más de <b id="hvT">${T}</b> mm en un máximo de 5 días, en cada quincena (16 años, 2010–2025). Elija el monto:</p>
+ <div class="hvc">${H.thr.map(t=>`<button type="button" data-t="${t}" class="${t==T?'on':''}">más de ${t} mm</button>`).join('')}</div><div id="hvx"></div>
+ <div class="hvn" style="background:#FFF6E0;padding:8px;border:0;margin-top:8px"><b>Este verano viene con El Niño fuerte.</b> En los veranos El Niño del registro hubo menos lluvias de cosecha de la 2ª quincena de enero a febrero, pero no en diciembre ni en marzo. Este diciembre lo confirma en el sur: en Purranque y Osorno ya llovió fuerte. Son pocos años para una estadística firme: tomarlo como tendencia, no como certeza, y conversarlo con su asesor.</div></div></details>`;
+ $('harv').querySelectorAll('.hvc button').forEach(b=>b.addEventListener('click',()=>{T=b.dataset.t;$('hvT').textContent=T;$('harv').querySelectorAll('.hvc button').forEach(x=>x.classList.toggle('on',x==b));draw()}));draw()}
+
+// Alerta extrema al inicio (21-dic-2026): solo con pronóstico extremo
+(function(){if(!$('xtr')||!D.fc||!D.fc.length)return;const F=D.fc,mo=new Date(M.hoy+'T12:00').getMonth()+1,X=[];
+ let b3=null;for(let i=0;i+2<F.length&&i<7;i++){const s=F[i].mm+F[i+1].mm+F[i+2].mm,v=Math.max(F[i].v||0,F[i+1].v||0,F[i+2].v||0);if(!b3||s>b3.s)b3={i,s,v}}
+ const rng=i=>`${F[i].d.toLowerCase()} al ${F[i+2].d.toLowerCase()}`;
+ if(b3&&[11,12,1].includes(mo)&&b3.s>=30&&b3.v>=35)X.push(['Alto riesgo de tendedura: fuerte lluvia y ráfagas de viento',`Se pronostican unos ${Math.round(b3.s)} mm del ${rng(b3.i)}, con viento fuerte, justo con los cereales espigados y llenando grano.`,'alertas']);
+ else if(b3&&b3.s>=60)X.push(['Lluvia extrema en los próximos días',`Se pronostican unos ${Math.round(b3.s)} mm del ${rng(b3.i)}.`,'alertas']);
+ const fr=F.slice(0,7).reduce((m,d)=>d.tmin!=null&&(m==null||d.tmin<m.tmin)?d:m,null);
+ if(fr&&fr.tmin<=-5)X.push(['Precaución: riesgo de heladas extremas',`Se pronostica una mínima de ${fr.tmin} °C el ${fr.d.toLowerCase()}.`,'alertas']);
+ $('xtr').innerHTML=X.map(([t,x,g])=>`<a class="xtr" href="#${g}"><b>${esc(t)}</b><span>${esc(x)} Verifíquelo en terreno con su asesor.</span><small>Ver alertas</small></a>`).join('')})();
+if(BAS){const b=$('asfab');if(b){b.classList.add('lockd');b.removeAttribute('href');b.removeAttribute('target');b.firstElementChild.outerHTML='<span aria-hidden="true" style="font-size:15px">🔒</span>';b.onclick=e=>{e.preventDefault();const t=$('lktoast');t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,4000)}}
+ document.body.insertAdjacentHTML('beforeend','<div id="lktoast" class="lktoast" hidden>Consultas con un asesor PBB: <b>2 por semana en el plan Productor</b>.</div>');
+ $('xtr').insertAdjacentHTML('beforebegin','<p class="tierb">Plan <b>Básico</b> · su localidad y cultivos tipo. <span>Personalizar cultivos, suelo y consultar al asesor: plan Productor.</span></p>');
+ const nt='<p class="lkn" style="margin:6px 0 10px">🔒 Calculado para un suelo <b>trumao</b> (por defecto). Con el plan Productor elige su tipo de suelo.</p>';$('prep')&&$('prep').insertAdjacentHTML('beforebegin',nt);
+ const sv=$('soil');sv&&sv.insertAdjacentHTML('afterend',nt);
+ const cs=$('cusub');cs&&(cs.insertAdjacentHTML('afterend','<p class="lkn" style="margin:4px 0 10px">🔒 Cultivos tipo del plan Básico (variedad y fecha de siembra fijas). El estado se muestra como un rango. Con el plan Productor anota los suyos.</p>'))}
+if(PRO){$('xtr').insertAdjacentHTML('beforebegin','<p class="tierb">Plan <b>Productor</b> · su localidad, sus cultivos y su suelo, y 2 consultas por semana con un asesor. <span>Plan completo y detallado, varios campos y 3 usuarios: plan Empresa.</span></p>');
+ const f=$('pzf');if(f){const fs=f.querySelectorAll('fieldset');fs[1]&&fs[1].insertAdjacentHTML('beforeend','<p class="lkn">Plan Productor: una variedad por cultivo. Varias variedades del mismo cultivo y varios campos: plan Empresa.</p>')}}
+if(!BAS&&$('asfab')){const crops=(P.c||[]).map(c=>CN(c)).join(', ');$('asfab').href='https://wa.me/__PBBWA__?text='+encodeURIComponent(`Hola, tengo una consulta para un asesor PBB (desde PBB al día). Localidad: ${P.loc||''}.${crops?' Cultivos: '+crops+'.':''} Mi consulta: `)}
+$('recs').innerHTML=D.rec.map(x=>`<li>${esc(x)}</li>`).join('');{const r=$('recs'),d=r&&r.closest('details');if(d)d.remove()}
+$('agt').textContent=D.agenda[0];$('agd').textContent=D.agenda[1];
+
+function play(el){el.querySelectorAll('.f').forEach(f=>f.style.width=f.dataset.w+'%');el.querySelectorAll('.sb').forEach(b=>b.style.height=b.dataset.h+'%')}
+var io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');play(e.target);io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(e=>io.observe(e));
+drawCrops();
+const navo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s==e.target.id));const a=document.querySelector(`nav a[data-s="${e.target.id}"]`);a&&a.parentElement.scrollTo({left:a.offsetLeft-60,behavior:'smooth'})}}),{rootMargin:'-30% 0px -65% 0px'});
+secs.forEach(([i])=>$(i)&&navo.observe($(i)));
+
+{const ED=D.meta.ed,UPD=['cultivos','ahora'];let seen={};try{seen=JSON.parse(localStorage.getItem('pbb-ed-'+ED)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('pbb-ed-'+ED,JSON.stringify(seen))}catch(e){}};
+const b=$('updb');if(!seen._banner)b.hidden=false;
+const close=()=>{b.hidden=true;seen._banner=1;save()};$('updok').onclick=close;$('updgo').onclick=close;
+UPD.forEach(id=>{if(seen[id])return;const a=document.querySelector(`nav a[data-s="${id}"]`);if(a)a.insertAdjacentHTML('beforeend','<span class="pd" aria-label="actualizado"></span>');const s=$(id);const h=s&&s.querySelector('h2,.h2');if(h)h.insertAdjacentHTML('beforeend','<span class="secnew">Nuevo</span>');
+ const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){setTimeout(()=>{seen[id]=1;save();const p=a&&a.querySelector('.pd');p&&p.remove()},2500);o.disconnect()}}),{threshold:.3});s&&o.observe(s)});}
+// Orden y largo (Tomás, 24-dic-2026): pronóstico → alertas → mis cultivos → clima (titular a la vista, lo demás desplegable) → suelo y malezas (desplegable) → noticias (desplegable) → pie
+{const top=e=>e&&e.closest('body > *'),mk=(id,sum)=>{const d=document.createElement('details');d.className='mas fold';d.id=id;d.innerHTML='<summary>'+sum+'</summary>';return d},wrap=d=>{const w=document.createElement('div');w.className='wrap';w.appendChild(d);return w};
+ const wCu=top($('cultivos')),wAl=top($('alertas')),wHoy=top($('hoy')),sCl=$('clima'),wCl=sCl&&sCl.nextElementSibling,sId=$('id'),wId=sId&&sId.nextElementSibling,wAg=top($('agenda')),prep=$('prep'),ft=document.querySelector('footer');
+ if(wAl&&wCu)wCu.before(wAl);
+ if(wCl){const d=mk('climad','Ver más: lluvia y temperatura de la temporada, agua en el suelo y momentos clave');[...wCl.children].filter(c=>!['h1','lead'].includes(c.id)).forEach(c=>d.appendChild(c));wCl.appendChild(d);['h1','lead'].forEach(i=>{const e=$(i);if(e){e.style.paddingLeft='18px';e.style.paddingRight='18px'}});d.style.margin='8px 18px'}
+ const nd=mk('notd','Noticias PBB: lo nuevo, dato de la semana, Campex y agenda');[wHoy,sId,wId,wAg].filter(Boolean).forEach(x=>nd.appendChild(x));const nw=wrap(nd);ft&&ft.before(nw);
+ if(prep){const d=mk('prepd','¿Cómo está para preparar suelo? Piso y malezas');prep.parentElement.removeChild(prep);d.appendChild(prep);const w=wrap(d);nw.before(w)}
+ const o=document.querySelector('footer .orig');if(o){const d=mk('origd','De dónde viene este boletín');o.before(d);d.appendChild(o)}
+ {const fw=document.querySelector('footer .wrap')||document.querySelector('footer');const kids=[...fw.children];
+  const cta=kids.find(c=>/no calza con lo que ve/i.test(c.innerText||''));if(cta)cta.style.display='none';
+  const cd=kids.find(c=>c.classList&&c.classList.contains('cd')&&/reenviaron|mejore su bolet/i.test(c.innerText)),bt=kids.find(c=>c.classList&&c.classList.contains('bt'));
+  if(cd&&bt){const d=mk('ctd','Contacto PBB y planes');cd.before(d);let x=cd;while(x){const nx=x.nextElementSibling;d.appendChild(x);if(x===bt)break;x=nx}}
+  const av=kids.find(c=>/^AVISO IMPORTANTE/i.test((c.innerText||'').trim()));if(av){const d=mk('avd','Aviso: información referencial · consulte siempre a su asesor');d.classList.add('avs');av.before(d);d.appendChild(av)}}}
+// Portada directa al pronóstico (Tomás, 24-dic-2026): encabezado mínimo, sin foto ni recuadro de borrador; lluvia caída bajo el pronóstico; «Personalice» abajo
+{const hd=document.querySelector('header.hero');
+ if(hd){const n=(hd.querySelector('.date .n')||{}).textContent||'',b=(hd.querySelector('.date .b')||{}).textContent||'',u=(hd.querySelector('.limeband .upd span:last-child')||{}).textContent||'',lg=hd.querySelector('img.logo');
+  hd.className='hero mini';hd.innerHTML=`<div class="wrap hm">${lg?`<img class="hml" src="${lg.src}" alt="PBB Chile">`:''}<div><small class="hms" style="display:block;font:600 12px/1.25 Archivo,sans-serif;color:#4a5a3a;margin:0 0 2px">El respaldo PBB para sus decisiones en el campo</small><b>PBB al día${n?' · '+esc(n):''}</b><span>${esc(b)}</span></div></div>`+(u?`<p class="hmu wrap">${esc(u)}</p>`:'')}
+ const ub=$('updb'),uw=ub&&ub.closest('body > *');if(uw)uw.remove();else if(ub)ub.remove();
+ const fw=document.querySelector('.fcw'),r48=$('rain48'),xt=$('xtr'),soil=$('soilg');
+ if(r48&&soil){soil.before(r48);if(xt)soil.before(xt)}
+ const cd=$('ahora')&&$('ahora').querySelector('h2.cd');if(cd){cd.style.display='none';$('ahora').style.paddingTop='4px';const lb=$('ahora').querySelector('p.lbl');if(lb)lb.style.marginTop='6px'}
+ const po=$('pzopen'),ps=$('pzsum');
+ const pf=document.querySelector('.pz-btn[onclick*="pzopen"]');if(po&&pf){po.style.display='none';if(ps){ps.style.textAlign='center';pf.after(ps)}}
+ // días del pronóstico todos del mismo alto
+ const eq=()=>{const cs=[...document.querySelectorAll('.d3 > div')];cs.forEach(c=>c.style.minHeight='');const m=Math.max(0,...cs.map(c=>c.getBoundingClientRect().height));if(m>0)cs.forEach(c=>c.style.minHeight=m+'px')};
+ eq();addEventListener('resize',eq);if(document.fonts)document.fonts.ready.then(eq);setTimeout(eq,800)}
+// «Así vemos la temporada» (Tomás, 28-dic-2026): comentario del Equipo PBB justo después del pronóstico, como en los boletines mensuales
+{const T=D.TEMP,ah=$('ahora'),w0=ah&&ah.closest('body > *');if(T&&w0&&!$('temp')){const w=document.createElement('div');w.className='wrap';w.innerHTML=`<section id="temp" class="tmp"><p class="tmph">Así vemos la temporada</p><p class="tmpf">Equipo PBB · ${esc(D.TXTF||((document.title.match(/semana del .+? \d{4}/)||['esta semana'])[0]).replace(/ \d{4}$/,''))}</p><p class="tmps">${esc(T.s)}</p>${T.l&&T.l.length?`<details class="tmpd"><summary>Leer completo</summary>${T.l.map(x=>`<p>${esc(x)}</p>`).join('')}<p class="tmpsrc">${esc(T.src||'Equipo PBB')}.</p></details>`:''}</section>`;w0.after(w);try{navo.observe($('temp'))}catch(e){}}}
+// abrir el bloque si se llega por un enlace
+const openHash=()=>{const t=document.querySelector(location.hash||'#x');let d=t&&t.closest('details');while(d){d.open=true;d=d.parentElement&&d.parentElement.closest('details')}if(t&&t.tagName=='DETAILS')t.open=true};window.addEventListener('hashchange',openHash);openHash();
+
+// Bienvenida al abrir la app por primera vez (Tomás, 31-dic-2026): pide la localidad y luego invita a personalizar
+{const APP=/github\.io$/.test(location.hostname)&&!/semana-/.test(location.pathname)||/[?&]bienvenida/.test(location.search);
+ let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
+ if(APP&&!CLI&&!saved&&PL.length&&!document.getElementById('pbbw')){
+  const lb=x=>x[0]+' ('+x[1]+')';
+  document.body.insertAdjacentHTML('beforeend',`<div id="pbbw" style="position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-modal="true" aria-labelledby="pbbwt" style="background:#fff;max-width:420px;width:100%;padding:22px 18px;border-top:8px solid #0B6B33;box-shadow:0 8px 30px rgba(0,0,0,.35);font:16px/1.4 Archivo,Arial,sans-serif;color:#111">
