@@ -1,0 +1,217 @@
+  $('pbbhgo').onclick=()=>{$('pbbh').remove();$('pzopen').click()};$('pbbhx').onclick=()=>$('pbbh').remove()}}
+
+{const e=document.getElementById('icleg');if(e)e.innerHTML=[[IC_NOZ(16),'Buen momento para aplicar'],[IC_WIND(18),'Viento: deriva'],[IC_LEAF(18),'Hoja mojada']].map(([i,t])=>`<span style="display:flex;align-items:center;gap:4px">${i.replace('margin:1px auto 0','margin:0')}${t}</span>`).join('')}
+// ===== ¿Cómo está para preparar suelo? + emergencia de malezas (18-dic-2026) =====
+(function(){
+ const box=document.getElementById('prep');if(!box||!D.fc||!D.fc.length)return;
+ const F=D.fc.slice(0,10),N5=Math.min(5,F.length);
+ // --- estado del suelo para trabajarlo, hoy y cada día (usa la humedad superficial y el piso del boletín)
+ const PREP=[
+  ['Muy seco','#A0521A','#fff','Precaución: suelo extremadamente seco. Se forman terrones y polvo, la cama de semilla queda mala y las malezas no nacen. Esperar una lluvia.'],
+  ['Seco arriba','#E2B37A','#111','Se puede trabajar, pero arriba falta humedad: las malezas nacen poco hasta que llueva.'],
+  ['Humedad adecuada','#8DC63F','#111','Suelo con humedad adecuada para ser trabajado: buen momento para preparar suelo y hacer nacer malezas.'],
+  ['Muy húmedo','#F2C14E','#111','Precaución: suelo muy húmedo. Riesgo de terrones, huellas y compactación; entrar solo a los sectores altos.'],
+  ['Sin piso','#E0614F','#fff','Precaución: no hay piso para entrar, suelo saturado. Esperar a que drene.']];
+ const k0=SDAY[0];const p0=pos(D.meta.top0??50,PS[0][0]);
+ const dname=i=>i==0?'hoy':(F[i].d||'').toLowerCase();
+ // ventana que se abre o se cierra
+ let win='';
+ const okd=k=>k==1||k==2,nxtBad=F.findIndex((d,i)=>i>0&&SDAY[i]>=3),nxtOk=F.findIndex((d,i)=>i>0&&okd(SDAY[i]));
+ const rainTo=i=>{let s=0;for(let j=Math.max(0,i-2);j<=i;j++)s+=F[j].mm||0;return Math.round(s)};
+ if(okd(k0)&&nxtBad>0&&nxtBad<=5)win=`<div class="win"><b>⏳ La ventana para preparar suelo se acaba pronto:</b> desde ${esc(dname(nxtBad))} el suelo queda ${SDAY[nxtBad]>=4?'sin piso':'muy húmedo'} (${rainTo(nxtBad)} mm). Priorizar los potreros más urgentes.</div>`;
+ else if(okd(k0))win=`<div class="win ok"><b>Ventana abierta:</b> ${nxtBad>0?`hasta ${esc(dname(nxtBad-1))}`:'los próximos 10 días, según el pronóstico'}.</div>`;
+ else if(k0>=3&&nxtOk>0)win=`<div class="win ok"><b>Vuelve a haber piso desde ${esc(dname(nxtOk))}</b>, si se cumple el pronóstico (suelo ${esc(SNAME[P.suelo]||'trumao')}).</div>`;
+ else if(k0>=3)win=`<div class="win"><b>Sin piso los próximos 10 días</b> en suelo ${esc(SNAME[P.suelo]||'trumao')}, según el pronóstico.</div>`;
+ else if(k0==0){const r=F.findIndex(d=>d.mm>=8);win=r>=0?`<div class="win ok"><b>Viene lluvia:</b> ${F[r].mm} mm ${esc(dname(r))}; después el suelo quedaría con humedad para trabajarlo y hacer nacer malezas.</div>`:`<div class="win"><b>Sin lluvia a la vista:</b> el suelo seguirá seco los próximos 10 días.</div>`}
+ // barra y días
+ const bar=`<div style="position:relative;margin:12px 0 4px"><div style="display:flex;height:16px;border-radius:3px;overflow:hidden">${PREP.map(x=>`<span style="flex:1;background:${x[1]}"></span>`).join('')}</div><div style="position:absolute;top:-7px;left:calc(${Math.max(2,Math.min(98,p0))}% - 8px);width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:10px solid #111"></div><div style="display:flex;font-size:10px;font-weight:700;color:var(--mut);margin-top:3px">${PREP.map(x=>`<span style="flex:1;text-align:center;line-height:1.1">${x[0]}</span>`).join('')}</div></div>`;
+ const days=`<div style="display:grid;grid-template-columns:repeat(${F.length},minmax(0,1fr));gap:2px;margin:10px 0 2px">${F.map((d,i)=>{const x=PREP[SDAY[i]];return `<div style="text-align:center"><div style="font:700 10px Archivo,sans-serif;color:var(--mut);text-transform:lowercase">${i==0?'hoy':esc((d.d||'').split(' ')[0])}<span style="display:block;font:600 9px Archivo,sans-serif;color:#999;text-transform:none">${esc((d.d||'').split(' ')[1]||'')}</span></div><div style="background:${x[1]};height:18px;border-radius:2px" title="${esc(x[0])}"></div><div style="font:700 9px Archivo,sans-serif;color:${d.mm>0?'#1F5F8B':'#aaa'}">${d.mm>0?d.mm:'·'}</div>${SDAY[i]>=4?'<span class="trc" title="Sin piso" style="width:30px;transform:scale(.85)"><i></i><b></b></span>':''}</div>`}).join('')}</div><p class="sub" style="margin:0">Cada día: color del estado del suelo y milímetros de lluvia del pronóstico; el tractor enterrado marca los días sin piso.</p>`;
+ // --- malezas: época de emergencia × temperatura × humedad superficial
+ const T5=F.slice(0,N5).reduce((s,d)=>s+(d.tmin+d.tmax)/2,0)/N5;
+ const WET={0:.15,1:.5,2:1,3:1,4:.8};let moist=SDAY.slice(0,N5).reduce((s,k)=>s+WET[k],0)/N5;if(F.slice(0,N5).some(d=>d.mm>=5))moist=Math.max(moist,.8);
+ const mes=new Date(M.hoy+'T12:00').getMonth(); // 0 = enero
+ const ramp=(T,pts)=>{for(let i=0;i<pts.length-1;i++){const[a,fa]=pts[i],[b,fb]=pts[i+1];if(T<=b)return T<a?fa:fa+(fb-fa)*(T-a)/(b-a)}return pts[pts.length-1][1]};
+ const W=[
+  {n:'Ballica',ic:'bal',cal:[.5,0,1,1,1,.5,.15,.15,1,1,.5,.5],tf:T=>ramp(T,[[3,0],[8,.35],[18,1],[24,1],[30,.3],[35,.05]]),
+   ep:'nace sobre todo en otoño (marzo a mayo) y en primavera (septiembre y octubre); necesita humedad en superficie y se frena con el frío'},
+  {n:'Avenilla',ic:'ave',cal:[.1,.1,.1,.1,.5,1,1,1,.5,.5,.15,.1],tf:T=>ramp(T,[[2,0],[10,1],[20,1],[27,.4],[32,.1]]),
+   ep:'emergencia escalonada, fuerte desde junio y hasta octubre; nace también desde más profundo'},
+  {n:'Rábano y crucíferas',ic:'rab',cal:[.5,.5,1,1,.7,.5,.5,.5,1,1,.5,.5],tf:T=>ramp(T,[[5,0],[15,1],[25,1],[35,.1]]),
+   ep:'un flash en otoño (marzo a mayo), algo en invierno y otro en primavera'},
+  {n:'Hoja ancha de primavera',ic:'ha',cal:[.3,.2,.2,.2,.1,0,0,.4,.8,1,1,.6],tf:T=>ramp(T,[[6,0],[14,1],[25,1]]),
+   ep:'nacen cuando el suelo se calienta en primavera (manzanillón, sanguinaria, quinguilla y otras)'}];
+ const LV=[['Germinando y creciendo rápido','#B3261E','#fff','fast'],['Emergencia moderada','#F2C14E','#111','mid'],['Baja o detenida','#DCE3D6','#333','low']];
+ const R=W.map(w=>{const c=w.cal[mes],t=w.tf(T5),m=moist,ix=c*t*m;const lv=ix>=.5?0:ix>=.22?1:2;
+   const lim=[[c,'época'],[t,'temp'],[m,'hum']].sort((p,q)=>p[0]-q[0])[0][1];
+   const TX={época:lv==2?'fuera de su época principal de emergencia':'época de emergencia parcial',temp:T5<12?(lv==2?'hace frío para que nazca':'el frío frena algo la emergencia'):'el calor frena algo la emergencia',hum:lv==2?'falta humedad en superficie':'la humedad en superficie limita algo'};
+   let why=lv==0?'época de emergencia, temperatura y humedad a favor':TX[lim];
+   return {...w,lv,why,ix}});
+ const PL={
+  bal:'<g class="gr"><path d="M20 40 C19 30 14 22 8 16" /><path d="M20 40 C20 28 21 18 19 6"/><path d="M20 40 C22 30 27 22 33 15"/><path d="M20 40 C17 32 11 28 4 27"/><path d="M20 40 C23 33 30 29 36 28"/></g>',
+  ave:'<g class="gr"><path d="M20 40 C20 28 20 18 20 4"/><path d="M20 12 l-5 5 M20 16 l5 5 M20 20 l-5 5 M20 8 l5 4"/><path d="M20 40 C17 32 12 28 7 26"/><path d="M20 40 C23 32 28 28 33 26"/></g>',
+  rab:'<g class="gr"><path d="M20 40 V28"/><path d="M20 28 C12 30 6 24 8 16 C14 16 18 20 20 28 Z" fill="currentColor" fill-opacity=".25"/><path d="M20 28 C28 30 34 24 32 16 C26 16 22 20 20 28 Z" fill="currentColor" fill-opacity=".25"/><path d="M20 30 C20 20 16 12 20 6 C24 12 20 20 20 30 Z" fill="currentColor" fill-opacity=".25"/></g>',
+  ha:'<g class="gr"><path d="M20 40 V22"/><ellipse cx="13" cy="20" rx="7" ry="4" fill="currentColor" fill-opacity=".25"/><ellipse cx="27" cy="20" rx="7" ry="4" fill="currentColor" fill-opacity=".25"/><path d="M20 22 C18 14 20 10 20 8 C21 12 22 16 20 22" fill="currentColor" fill-opacity=".25"/></g>'};
+ const plant=(k,lv)=>`<svg class="wd wd-${LV[lv][3]}" viewBox="0 0 40 44" width="46" height="50" aria-hidden="true" style="color:${lv==2?'#9AA59A':'#2E7D32'};flex:none"><path d="M4 41 H36" stroke="#8B6B4A" stroke-width="2"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">${PL[k]}</g></svg>`;
+ const rows=R.map(r=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bor)">${plant(r.ic,r.lv)}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap"><b style="font-size:16px">${esc(r.n)}</b><span class="${r.lv==0?'wd-blink':''}" style="background:${LV[r.lv][1]};color:${LV[r.lv][2]};font:800 11px Archivo,sans-serif;padding:2px 7px;border-radius:3px">${r.lv==0?'⚠ ':''}${LV[r.lv][0]}</span></div><div style="font-size:13px;color:#333;margin-top:2px">${esc(r.why[0].toUpperCase()+r.why.slice(1))}. <span style="color:var(--mut)">${esc(r.ep[0].toUpperCase()+r.ep.slice(1))}.</span></div></div></div>`).join('');
+ // recomendación
+ const fast=R.filter(r=>r.lv==0),can=okd(k0);let rec;
+ if(fast.length&&can)rec=`<b>Hay piso y las malezas están naciendo rápido</b> (${fast.map(r=>r.n.toLowerCase()).join(', ')}): buen momento para una labor superficial que haga nacer más malezas antes de sembrar, o para controlarlas mientras están chicas (ballica antes de 2–3 hojas, avenilla antes de 3 hojas).`;
+ else if(fast.length)rec=`<b>Malezas creciendo rápido, pero el suelo no está para trabajarlo</b>: planificar el control (mecánico o químico) apenas haya piso; no dejar que la ballica pase de 2–3 hojas.`;
+ else if(T5<7)rec=`<b>Con este frío las malezas casi no crecen</b>, y el glifosato y el control mecánico también funcionan peor. Esperar días templados y soleados para controlar.`;
+ else rec=`<b>Emergencia de malezas moderada o baja</b>: escarbar antes de cada labor para ver cuánto ha nacido.`;
+ if(R[1].lv==0&&!(fast.length&&can))rec+=' Avenilla: el graminicida funciona hasta 3 hojas de la maleza.';
+ const x=PREP[k0];
+ box.innerHTML=`<p class="h2" style="font-size:30px;margin-top:26px">¿Cómo está para preparar suelo?</p><p class="sub" style="margin:0 0 4px">${esc(P.loc.replace(' · ',' – '))}: humedad de los primeros centímetros, piso para entrar y malezas, con el pronóstico de los próximos 10 días.</p>`+
+  bar+`<div style="background:${x[1]};color:${x[2]};padding:10px 12px;margin:8px 0;font-size:15px">${k0>=4?'<div style="display:flex;gap:10px;align-items:center"><span class="trc" style="margin:0;flex:none;transform:scale(1.5);transform-origin:left center;width:34px"><i></i><b></b></span><div style="margin-left:14px">':'<div><div>'}<b style="font:700 17px Oswald,'Arial Narrow',sans-serif;text-transform:uppercase;display:block">${k0==2?'✔':'⚠'} ${esc(x[0])}</b>${esc(x[3])}</div></div></div>`+win+days+
+  `<p class="lbl" style="margin-top:18px">Malezas: ¿están naciendo?</p><p class="sub" style="margin:0 0 4px">Promedio de ${T5.toFixed(1).replace('.',',')} °C los próximos 5 días y ${(()=>{const r=F.slice(0,N5).findIndex(d=>d.mm>=5);if(SDAY[0]<=1&&r>0)return 'suelo seco hoy en superficie; mejora con la lluvia de '+esc(dname(r));return (moist>=.8?'buena humedad':moist>=.45?'humedad regular':'poca humedad')+' en superficie'})()}.</p>`+rows+
+  `<div style="background:var(--soft);padding:12px;margin-top:10px;font-size:15px">${rec}</div><p class="sub" style="margin-top:6px;font-size:12px">Referencial: combina la época de emergencia de cada maleza (Manual de Producción PBB), la temperatura del pronóstico y la humedad estimada del suelo. Ballica: la germinación cae fuerte bajo 18 °C y a 8 °C es un tercio. Avenilla: nace desde ~1 °C y bien entre 10 y 27 °C. Rábano: de 5 a 35 °C, óptimo cerca de 20 °C. Escarbe y revise en el potrero.</p>`;
+})();
+
+// ===== Botón fijo «Reportar» (18-dic-2026) =====
+(function(){
+ const dlg=document.getElementById('rp'),btn=document.getElementById('rpopen');if(!dlg||!btn)return;
+ const TEMAS=['Estado de mi cultivo','Lluvia o temperatura','Suelo y malezas','Alertas','Otro'];
+ document.getElementById('rpch').innerHTML=TEMAS.map((t,i)=>`<label><input type="radio" name="rptema" value="${esc(t)}"${i==0?' checked':''}><span>${esc(t)}</span></label>`).join('');
+ const tit=document.title.replace(/\s*\(.*\)$/,'');
+ // cultivo que se reporta (Tomás, 1-ene-2027): el reporte parte con el cultivo, la fecha de siembra y la zona
+ const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],fs=s=>{if(!s)return '';const[y,m,d]=s.split('-');return +d+'-'+MES[+m-1]+'-'+y};
+ const CU=(P.c||[]).map(c=>({l:c.k+(c.v?' '+vname(c.v):''),s:c.s,k:c.k}));
+ const tx=document.getElementById('rptx');tx.insertAdjacentHTML('beforebegin',`<label for="rpcu" style="display:block;font-weight:800;margin:8px 0 4px">¿Sobre qué cultivo?</label><select id="rpcu" style="width:100%;box-sizing:border-box;font:16px Archivo,sans-serif;padding:8px;border:2px solid #0B6B33;border-radius:6px;margin-bottom:6px">${CU.map((c,i)=>`<option value="${i}">${esc(c.l)}${c.s?' · siembra '+fs(c.s):''}</option>`).join('')}<option value="-1">Ningún cultivo en particular</option></select>`);
+ const cuSel=()=>{const i=+document.getElementById('rpcu').value;return i>=0?CU[i]:null};
+ const zona=()=>(P.place?P.place.n+' ('+P.loc+')':P.loc);
+ const msg=()=>{const t=(dlg.querySelector('input[name=rptema]:checked')||{}).value||'';const x=document.getElementById('rptx').value.trim();
+  const cs=(P.c||[]).map(c=>c.k+(c.v?' '+c.v:'')+(c.s?' (siembra '+c.s+')':'')).join('; '),cu=cuSel();
+  return `${cu?'Cultivo: '+cu.l+' · sembrado el '+fs(cu.s)+' · '+zona():'Sin cultivo en particular · '+zona()}\n\n${x||'(sin comentario)'}\n\n— Datos del reporte —\nTema: ${t}\nLocalidad: ${P.place?P.place.n:''} (zona ${P.loc})\nCultivos: ${cs||'sin cultivos'}\nSuelo: ${P.suelo||'-'}\nEdición: ${tit}\nFecha: ${new Date().toLocaleString('es-CL')}\nCódigo: PBBREPORTE`};
+ const upd=()=>{const m=msg();const t=(dlg.querySelector('input[name=rptema]:checked')||{}).value||'';
+  document.getElementById('rpml').href='mailto:__PBBMAIL__?subject='+encodeURIComponent('[Reporte PBB al día] '+(cuSel()?cuSel().l+' · ':'')+(P.place?P.place.n:P.loc)+' · '+t)+'&body='+encodeURIComponent(m)};
+ dlg.addEventListener('input',upd);dlg.addEventListener('change',upd);
+ btn.onclick=()=>{const s=[...document.querySelectorAll('section[id]')].find(e=>{const r=e.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.3});
+  const map={cultivos:'Estado de mi cultivo',ahora:'Lluvia o temperatura',clima:'Lluvia o temperatura',alertas:'Alertas'};
+  const pre=document.getElementById('prep');let t=s&&map[s.id];if(pre){const r=pre.getBoundingClientRect();if(r.top<innerHeight*.6&&r.bottom>0)t='Suelo y malezas'}
+  if(t){const i=dlg.querySelector(`input[value="${t}"]`);if(i)i.checked=true}
+  {const a=document.querySelector('#mk .cgtabs button[aria-selected="true"],#mk .cgtabs button.on');const k=a&&a.textContent.trim().split(/\s/)[0];const j=k?CU.findIndex(c=>c.k.startsWith(k)):-1;if(j>=0)document.getElementById('rpcu').value=j}
+  upd();dlg.showModal?dlg.showModal():dlg.setAttribute('open','')};
+})();
+
+}
+// ===== Animaciones al bajar (17-dic): gráficos que se dibujan, barras que crecen, listas y números que aparecen =====
+(function(){
+ if(!('IntersectionObserver' in window)||!Element.prototype.animate)return;
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const EZ='cubic-bezier(.2,.8,.2,1)';
+ const vis=e=>e.checkVisibility?e.checkVisibility():e.getClientRects().length>0;
+ // --- SVG: líneas que se dibujan, barras que crecen, puntos que aparecen ---
+ function svgAnim(svg){
+  const vb=svg.viewBox&&svg.viewBox.baseVal,VW=vb&&vb.width?vb.width:svg.getBoundingClientRect().width||300;
+  const els=[...svg.querySelectorAll('path,polyline,line,rect,circle,text,image,use')].filter(e=>!e.closest('defs,clipPath,mask,pattern'));
+  const rects=els.filter(e=>e.tagName=='rect');
+  rects.sort((a,b)=>a.getBBox().x-b.getBBox().x);
+  let ri=0;
+  els.forEach(e=>{
+   const t=e.tagName,cs=getComputedStyle(e);
+   if(t=='rect'){
+    let bb;try{bb=e.getBBox()}catch(_){return}
+    if(bb.width<VW*0.35&&bb.height>1){ // barra: crece desde abajo, de izquierda a derecha
+     e.style.transformBox='fill-box';e.style.transformOrigin='50% 100%';
+     const i=rects.indexOf(e);
+     e.animate([{transform:'scaleY(0)',opacity:.3},{transform:'scaleY(1)',opacity:1}],{duration:650,delay:120+Math.min(i,40)*22,easing:EZ,fill:'backwards'});
+    }else{ // franja ancha: se despliega de izquierda a derecha
+     e.style.transformBox='fill-box';e.style.transformOrigin='0 50%';
+     e.animate([{transform:'scaleX(0)',opacity:0},{transform:'scaleX(1)',opacity:1}],{duration:700,delay:60,easing:EZ,fill:'backwards'});
+    }
+    ri++;return}
+   if(t=='path'||t=='polyline'||t=='line'){
+    const st=cs.stroke,fi=cs.fill,fo=parseFloat(cs.fillOpacity);
+    const stroked=st&&st!='none'&&parseFloat(cs.strokeWidth)>0;
+    const filled=fi&&fi!='none'&&fo>0;
+    if(stroked&&!filled&&e.getTotalLength){
+     let L=0;try{L=e.getTotalLength()}catch(_){}
+     if(L>8){
+      const dash=cs.strokeDasharray;
+      if(dash&&dash!='none'){e.animate([{opacity:0},{opacity:1}],{duration:700,delay:500,fill:'backwards'});return}
+      e.style.strokeDasharray=L;e.style.strokeDashoffset=L;
+      const a=e.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:Math.min(1600,500+L*1.2),delay:150,easing:'ease-out',fill:'forwards'});
+      a.onfinish=()=>{e.style.strokeDasharray='';e.style.strokeDashoffset='';a.cancel()};
+      return}
+    }
+    if(filled){ // áreas: aparecen después de la línea
+     e.animate([{opacity:0},{opacity:1}],{duration:900,delay:450,easing:'ease-out',fill:'backwards'});return}
+    return}
+   if(t=='circle'||t=='image'||t=='use'){
+    e.style.transformBox='fill-box';e.style.transformOrigin='50% 50%';
+    e.animate([{transform:'scale(0)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.7},{transform:'scale(1)',opacity:1}],{duration:500,delay:700+Math.random()*350,easing:EZ,fill:'backwards'});return}
+   if(t=='text'){e.animate([{opacity:0},{opacity:1}],{duration:500,delay:550,fill:'backwards'})}
+  });
+ }
+ // --- Barras HTML (alto o ancho en %): crecen hasta su valor ---
+ function barAnim(e,i){
+  const s=e.style;
+  if(s.height&&/%$/.test(s.height)&&parseFloat(s.height)>0){
+   e.animate([{height:'0%'},{height:s.height}],{duration:700,delay:100+i*45,easing:EZ,fill:'backwards'})}
+  else if(s.width&&/%$/.test(s.width)&&parseFloat(s.width)>0&&parseFloat(s.width)<100){
+   e.animate([{width:'0%'},{width:s.width}],{duration:800,delay:100+i*45,easing:EZ,fill:'backwards'})}
+ }
+ // --- Números grandes: cuentan hasta su valor ---
+ function countUp(e){
+  const txt=e.textContent.trim(),m=txt.match(/^(-?)(\d{1,4})([.,]\d)?$/);if(!m)return;
+  const fin=parseFloat(txt.replace(',','.')),dec=m[3]?1:0,sep=m[3]?m[3][0]:',';
+  const t0=performance.now(),D=900;
+  const step=t=>{const k=Math.min(1,(t-t0)/D),v=fin*(1-Math.pow(1-k,3));e.textContent=dec?v.toFixed(1).replace('.',sep):String(Math.round(v));if(k<1)requestAnimationFrame(step);else e.textContent=txt};
+  e.textContent=dec?(0).toFixed(1).replace('.',sep):'0';requestAnimationFrame(step);
+ }
+ // --- Listas, filas y tarjetas: entran escalonadas ---
+ function stagger(list){
+  list.forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:450,delay:80+Math.min(i,12)*60,easing:EZ,fill:'backwards'}));
+ }
+ function run(el){
+  if(el.dataset.anim)return;el.dataset.anim=1;
+  if(el.tagName=='svg'||el.tagName=='SVG'){svgAnim(el);return}
+  if(el.dataset.kind=='bar'){barAnim(el,+el.dataset.i||0);return}
+  if(el.dataset.kind=='num'){countUp(el);return}
+  if(el.dataset.kind=='list'){stagger([...el.children].filter(vis));return}
+ }
+ const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);run(x.target)}}),{threshold:.2,rootMargin:'0px 0px -8% 0px'});
+ function scan(root){
+  root=root||document;
+  root.querySelectorAll('svg').forEach(s=>{if(s.dataset.anim||s.dataset.seen||!vis(s))return;const r=s.getBoundingClientRect();if(r.width<60||r.height<18)return;s.dataset.seen=1;io.observe(s)});
+  // barras HTML: hermanos con alto/ancho en %
+  const groups=new Map();
+  root.querySelectorAll('[style*="height"],[style*="width"]').forEach(e=>{
+   if(e.dataset.seen||e.closest('svg')||e.tagName=='INPUT'||!vis(e))return;
+   const s=e.style;if(!(/%$/.test(s.height||'')||(/%$/.test(s.width||'')&&parseFloat(s.width)<100)))return;
+   const p=e.parentElement;if(!groups.has(p))groups.set(p,[]);groups.get(p).push(e)});
+  groups.forEach(arr=>arr.forEach((e,i)=>{e.dataset.seen=1;e.dataset.kind='bar';e.dataset.i=i;io.observe(e)}));
+  // listas y tablas
+  root.querySelectorAll('ul,ol,tbody,.d3row,.alx').forEach(l=>{if(l.dataset.seen||!vis(l)||l.children.length<2||l.closest('nav'))return;if(l.tagName=='DETAILS')return;l.dataset.seen=1;l.dataset.kind='list';io.observe(l)});
+  // números grandes
+  root.querySelectorAll('b,strong,span,div').forEach(e=>{
+   if(e.dataset.seen||e.children.length||!vis(e)||e.closest('nav,svg,button,summary'))return;
+   const t=e.textContent.trim();if(!/^-?\d{1,4}([.,]\d)?$/.test(t))return;
+   if(parseFloat(getComputedStyle(e).fontSize)<22)return;
+   e.dataset.seen=1;e.dataset.kind='num';io.observe(e)});
+ }
+ window.pbbAnimScan=scan;
+ const go=()=>scan(document);
+ if(document.readyState=='complete')setTimeout(go,60);else window.addEventListener('load',()=>setTimeout(go,60));
+ // contenido que se abre después (Ver más, detalles del clima, etc.)
+ document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName=='DETAILS'&&d.open)setTimeout(()=>{d.querySelectorAll('[data-seen]').forEach(x=>{if(!x.dataset.anim){io.unobserve(x);delete x.dataset.seen}});scan(d)},30)},true);
+ // contenido que se dibuja más tarde
+ let tm=null;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(go,120)}).observe(document.body,{childList:true,subtree:true});
+})();
+
+</script><script>(function(){var done=false;function run(L){if(done)return;done=true;if(L&&L.hoy)window.LIVE=L;var s=document.createElement("script");s.text=document.getElementById("pbbmain").textContent;document.body.appendChild(s)}try{var TX=fetch("textos.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(x){if(x)window.PBBTXT=x},function(){});Promise.all([fetch("live.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),TX]).then(function(a){run(a[0])},function(){run(null)})}catch(e){run(null)}setTimeout(function(){run(null)},5000)})()</script>
+<div id="pwa-off" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#FFF1DB;border-bottom:3px solid #E07A1F;font:700 13px Archivo,sans-serif;padding:6px 10px;text-align:center">Sin conexión: está viendo la última versión guardada. El pronóstico puede estar desactualizado.</div>
+<div id="pwa-inst" style="display:none;position:fixed;left:10px;right:10px;bottom:84px;z-index:9998;background:#0B6B33;color:#fff;border-radius:8px;padding:10px 12px;font:15px/1.35 Archivo,sans-serif;box-shadow:0 4px 16px #0004"><b>Instale PBB al día en su teléfono</b><br><span id="pwa-txt"></span><div style="margin-top:8px;display:flex;gap:8px"><button id="pwa-ok" style="flex:1;background:#8DC63F;border:0;border-radius:6px;padding:10px;font:800 15px Archivo,sans-serif;color:#0B3B1C">Instalar</button><button id="pwa-no" style="background:transparent;border:1px solid #fff8;border-radius:6px;padding:10px 14px;color:#fff;font:700 14px Archivo,sans-serif">Ahora no</button></div></div>
+<script>
+{const V="b291ca3602";
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+const off=document.getElementById('pwa-off');const upd=()=>{off.style.display=navigator.onLine?'none':'block'};addEventListener('online',upd);addEventListener('offline',upd);upd();
+const box=document.getElementById('pwa-inst'),txt=document.getElementById('pwa-txt'),ok=document.getElementById('pwa-ok');
+const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let no=false;try{no=localStorage.getItem('pwa-no')==='1'}catch(e){}
+let ev=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(!st&&!no){txt.textContent='Queda con su ícono, se actualiza solo y se puede ver sin señal.';box.style.display='block'}});
+ok.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null}box.style.display='none'};
+document.getElementById('pwa-no').onclick=()=>{box.style.display='none';try{localStorage.setItem('pwa-no','1')}catch(e){}};
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(ios&&!st&&!no){txt.textContent='En Safari toque el botón Compartir (cuadro con flecha) y luego «Agregar a pantalla de inicio».';ok.style.display='none';box.style.display='block'}}
+</script>
+</body>
+</html>

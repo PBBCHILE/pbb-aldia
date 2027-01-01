@@ -1,0 +1,180 @@
+ requestAnimationFrame(()=>svg.querySelectorAll('.sbr').forEach(r=>{r.style.transform='scaleY(0)';requestAnimationFrame(()=>r.style.transform='scaleY(1)')}))}
+seasonChart();
+function headDay(){const MS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];const f=d=>{const x=new Date(new Date(M.hoy+'T12:00').getTime()+(d-HOY)*864e5);return x.getDate()+' '+MS[x.getMonth()]};
+ const w=(P.c||[]).find(c=>c.k=='Trigo');if(w){try{const L=stages('Trigo',w.v,dayOf(w.s)).list,h=L.find(s=>s.e>=51),m=L.find(s=>s.e>=87);if(h){const md=m?m.day:h.day+50;return{day:h.day,v:vname(w.v),f:f(h.day),md,mf:f(md)}}}catch(e){}}
+ const lc=(P.loc||'').toLowerCase(),dry=P.suelo=='rojo'||/ñuble|biob|araucan.*(secano|valle)|traigu/.test(lc),wet=P.suelo=='nadi'||/precordillera|sur/.test(lc);
+ const md=dry?[10,31]:wet?[10,20]:[10,10];const ds=Math.round((new Date(2026,md[0],md[1])-new Date(2026,2,1))/864e5);return{day:ds,v:dry?'precoz':wet?'tardía':'',f:f(ds),md:ds+50,mf:f(ds+50)}}
+window.soilSummary=function(suelo){const S=D.soil,T=30,cap={trumao:220,transicion:160,rojo:130,nadi:90,alta:200,media:145,baja:90}[suelo]||200,k=cap/200;const avg=(D.meta.res0!=null?D.meta.res0:S.st.reduce((a,s)=>a+s[T],0)/S.st.length)*k;const crit=90*k,et=3.8;
+ const dd=S.dry.findIndex(v=>v!=null&&v*k<=avg);const ahead=dd>=0?T-dd:null;const days=Math.max(0,Math.round((avg-crit)/et));
+ let msg=`<b>✱ En su localidad${D.meta.pest?` (lluvia de ${esc(D.meta.pest)})`:''}${suelo?`, suelo ${SNAME[suelo]||suelo} (~${cap} mm)`:''}:</b> hoy hay ${Math.round(avg)} mm de agua en el suelo; sin más lluvia, queda agua para ${aprox(days)} antes del nivel crítico. `;
+ if(ahead!==null&&ahead>2) msg+=`Vamos <b>~${ahead} días mejor que el año más seco</b>.`;else if(ahead!==null&&ahead<-2) msg+=`Vamos <b>~${-ahead} días peor que el año seco</b>.`; else msg+='Vamos <b>igual que el año más seco</b>.';
+ const HD=headDay();if(HD){msg+=HD.md<HOY?` El trigo ya llegó a madurez fisiológica (~${esc(HD.mf)}): desde ahí el agua ya no cambia el rendimiento.`:HD.day<=HOY?` Estamos en el período crítico de agua del trigo: de la espigadura (~${esc(HD.f)}) a la madurez fisiológica (~${esc(HD.mf)}); el agua que queda es la que llena el grano.`:` Período crítico de agua del trigo: de la espigadura (~${esc(HD.f)}) a la madurez fisiológica (~${esc(HD.mf)}).`}
+ const ny=S.ny||16;if(S.wet[T]!=null&&avg>S.wet[T]*k+3)msg+=` <b>Hay más agua que en el año más húmedo de los últimos ${ny} años.</b>`;else if(S.dry[T]!=null&&avg<S.dry[T]*k-3)msg+=` <b>Hay menos agua que en el año más seco de los últimos ${ny} años.</b>`;
+ $('soilk').innerHTML=msg};
+
+/* ---------- Pronóstico y semáforo ---------- */
+const SKY={sol:'sun',nub:'cloud',lluvia:'rain'};
+function flags(i){const d=D.fc[i],nx=D.fc[i+1]||{mm:0},f=[];if(d.tmin<=-3)f.push(['Helada fuerte','#1F5F8B','#fff']);else if(d.tmin<=0)f.push(['Helada','#7FAACF','#111']);if(d.mm>=10&&d.mm+nx.mm>20)f.push(['Lluvia fuerte','#2C5F8A','#fff']);if(d.sky=='sol'&&d.tmax>=25)f.push(['Sol y calor','#E07A1F','#111']);if(d.v!=null&&d.v>20)f.push(['Viento '+d.v+' km/h','#E0614F','#111']);return f}
+
+function st(i,k){const d=D.fc[i],nx=D.fc[i+1]||d,r=d.mm+nx.mm,m=Math.min(d.tmin,nx.tmin);
+ const w=d.v==null?'ok':d.v>20?'no':d.v>15?'p':'ok';const a=st0(k,d,r,m);return a=='no'||w=='no'?'no':a=='p'||w=='p'?'p':'ok'}
+function why(i,k){const d=D.fc[i],nx=D.fc[i+1]||d,r=d.mm+nx.mm,m=Math.min(d.tmin,nx.tmin),o=[];
+ if(k=='suelo'){if(r>10)o.push(r>20?'lluvia fuerte':'lluvia');if(d.tmin<=0)o.push('helada')}
+ else if(k=='post'){if(m<=0)o.push(m<=-3?'helada fuerte':'helada');if(r>20||d.mm>=5)o.push('lluvia')}
+ else{if(d.sky=='sol'&&d.tmax>=25)o.push('calor')}
+ if(d.v!=null&&d.v>15)o.push('viento');return o.join(' y ')}
+function why_(i,k){const w=why(i,k);return w.split(' y ')[0]}
+function whyLine(k){const g=[];D.fc.forEach((d,i)=>{const w=k=='piso'?PS[i][1]:st(i,k)=='ok'?'':why(i,k);const n=d.d.split(' ')[1];const l=g[g.length-1];if(w&&l&&l.w==w&&l.b==i-1){l.b=i;l.nb=n}else if(w)g.push({w,a:i,b:i,na:n,nb:n})});
+ return g.length?g.map(x=>`${x.na==x.nb?'el '+x.na:'del '+x.na+' al '+x.nb}: ${x.w}`).join(' · '):'Todos los días aptos.'}
+function st0(k,d,r,m){if(k=='suelo')return r>20?'no':(r>10||d.tmin<=0)?'p':'ok';if(k=='post')return m<=-3?'no':(m<=0||r>20||d.mm>=5)?'p':'ok';return d.sky=='sol'&&d.tmax>=28?'no':d.sky=='sol'&&d.tmax>=25?'p':'ok'}
+// Piso para maquinaria por tipo de suelo (21-dic-2026): agua de 0 a 20 cm respecto de capacidad de campo (x, mm),
+// que drena según el suelo y se seca con la ET0 del día; más una "superficie mojada" (g) que se seca rápido en suelos sueltos.
+// Calibrado con la experiencia de Tomás: 20 mm en julio = trumao 2 días, rojo 5 a 7; en verano trumao < 1 día, transición 2.
+const SOILP={trumao:{kd:.55,aw:45,a:4,b:1.5,kg:.6,gt:4},transicion:{kd:.35,aw:38,a:5,b:0,kg:.3,gt:1},rojo:{kd:.25,aw:30,a:6,b:0,kg:.22,gt:.5},nadi:{kd:.15,aw:35,a:5,b:0,kg:.35,gt:3}};
+function pisoStep(st,r,et,p){let[x,g]=st;x+=r;if(x>0)x-=p.kd*x;const f=x>-.5*p.aw?1:.5;x=Math.min(30,Math.max(-p.aw,x-et*f));g=Math.max(0,(g+r)*(1-p.kg)-et);return[x,g]}
+function pisoCls(st,p){const v=Math.max(st[0],st[1]-p.gt);return v>p.a?'no':v>p.b?'p':'ok'}
+function piso(){const p=SOILP[P.suelo]||SOILP.trumao,et0=D.meta.et||2;let st=[-5,0];
+ (D.meta.h60||(D.meta.prev7||[]).map(r=>[r,et0])).forEach(([r,e])=>st=pisoStep(st,r,e,p));
+ return D.fc.map(d=>{st=pisoStep(st,d.mm,d.et??et0,p);const c=pisoCls(st,p);return[c,c=='no'?(st[0]>p.a?'suelo saturado':'superficie muy mojada'):c=='p'?'suelo muy húmedo':'']})}
+const PS=piso();
+// humedad de los primeros cm por día (17-dic-2026)
+var SEG=[['Muy seco','#A0521A'],['Seco arriba','#E2B37A'],['Buena humedad','#8DC63F'],['Muy húmedo','#7FAACF'],['Saturado','#2C5F8A']];
+// el mensaje cambia con la época: otoño = preparar y sembrar; invierno y primavera = entrar con maquinaria; verano = agua del perfil
+var MES_=new Date(M.hoy+'T12:00').getMonth()+1,EPOCA=(MES_>=3&&MES_<=6)?'otono':(MES_>=7&&MES_<=10)?'invierno':'verano';
+var STXT={otono:['suelo duro: mala preparación y siembra; herbicidas de suelo sin efecto','se puede preparar suelo, pero los herbicidas de suelo funcionan mal y la emergencia puede ser despareja','ideal para preparar suelo y sembrar; buenas condiciones para herbicidas de suelo','esperar para labrar o sembrar: se forman terrones y se compacta','sin piso: no entrar a preparar ni sembrar'],
+ invierno:['piso firme, pero sin humedad para incorporar el fertilizante','buen piso para pulverizar y fertilizar','buen piso; apto también para las siembras de primavera','entrar con cuidado: riesgo de huellas y compactación','sin piso: el tractor se queda pegado'],
+ verano:['superficie seca: mire el agua del perfil más abajo','superficie seca; el cultivo depende del agua del perfil','buena humedad en superficie','suelo muy húmedo','suelo saturado: sin piso']}[EPOCA];
+SEG.forEach((x,i)=>x.push(STXT[i]));
+ var seg=(top,ps)=>ps=='no'?4:ps=='p'?3:top<12?0:top<35?1:2;
+ var pos=(top,ps)=>{const k=seg(top,ps);if(k>=3)return k*20+10;if(k==0)return top/12*20;if(k==1)return 20+(top-12)/23*20;return 40+Math.min(1,(top-35)/50)*20};
+ // agua de los primeros cm hacia adelante con la lluvia de los próximos días
+ var cap=20,w=(D.meta.top0??50)*cap/100;var traj=D.fc.map((d,i)=>{w=Math.min(cap,w+d.mm);const f=w>cap*.6?1:w>cap*.25?.4:.15;w=Math.max(0,w-(D.meta.et||2)*f);return Math.round(100*w/cap)});
+
+var SDAY=D.fc.map((d,i)=>i==0?seg(D.meta.top0??50,PS[0][0]):seg(traj[i-1],PS[i][0]));
+const SSH=SEG.map(x=>x[0]);
+// ===== Motor de alertas por localidad (Tomás, 21-dic-2026) =====
+// Todas las alertas de clima se calculan con el pronóstico, la lluvia pasada y el suelo de la localidad elegida, y con el estado de los cultivos del agricultor.
+{const F=D.fc.slice(0,7),F10=D.fc.slice(0,10),base=new Date(M.hoy+'T12:00'),md=i=>{const d=new Date(base);d.setDate(d.getDate()+i);return (d.getMonth()+1)*100+d.getDate()};
+ const ecNow=c=>{try{const sow=dayOf(c.s);if(sow>HOY)return null;const L=(c.k=='Raps'?{list:stages('Raps',c.v,sow)}:stages(c.k,c.v,sow)).list;let e=0;L.forEach(s=>{if(s.day<=HOY)e=s.e});return e}catch(x){return null}};
+ const CS=(P.c||[]).filter(c=>c.k&&c.s).map(c=>({k:c.k,v:c.v,e:ecNow(c)})).filter(c=>c.e!=null);
+ const gC=CS.filter(c=>(/Trigo|Cebada|Triticale/.test(c.k)&&c.e>=12&&c.e<=32)||(c.k=='Raps'&&c.e>=12&&c.e<=30)),sC=CS.filter(c=>/Trigo|Avena|Cebada|Triticale/.test(c.k)&&c.e>=10&&c.e<=23);
+ const nmC=a=>lst([...new Set(a.map(c=>c.k.toLowerCase()+(c.v?' '+vname(c.v):'')))]);
+ const apto=i=>{const d=F[i],n=F[i+1];return d&&(d.mm||0)<1&&SDAY[i]<=2&&(d.v==null||d.v<=15)&&d.tmin!=null&&d.tmin>0&&(!n||n.tmin==null||n.tmin>0)};
+ const dn=i=>i==0?'hoy':i==1?'mañana':(F[i].d||'').toLowerCase(),lst=a=>a.length==1?a[0]:a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+ const OP=[];
+ const gd=F.map((d,i)=>i).filter(i=>{const m=md(i);return m>=601&&m<=915&&apto(i)});
+ if(gd.length&&gC.length)OP.push({level:'op',icon:'sun',tag:nmC(gC),title:`Oportunidad para aplicar graminicidas: ${lst(gd.map(dn))}`,text:`Según el pronóstico, ${gd.length==1?'ese día viene':'esos días vienen'} sin lluvia, con piso para entrar, viento bajo y sin helada ese día ni el siguiente. Es una buena ventana para los graminicidas (avenilla y ballica) en invierno, siempre en aplicación separada, sin regulador ni fungicida. Revise el estado de las malezas y el producto con su asesor.`,go:'ahora',nuevo:true});
+ const apS=i=>{const d=F[i],n=F[i+1];return d&&(d.mm||0)<1&&PS[i][0]!='no'&&(d.v==null||d.v<=15)&&d.tmin!=null&&d.tmin>0&&(!n||n.tmin==null||n.tmin>0)};
+ const sC2=CS.filter(c=>/Trigo|Avena|Cebada|Triticale/.test(c.k)&&c.e>=10&&c.e<=13);
+ const sd=F.map((d,i)=>i).filter(i=>{const m=md(i);const r2=(F[i+1]?F[i+1].mm||0:0)+(F[i+2]?F[i+2].mm||0:0);return m>=505&&m<=930&&apS(i)&&r2<=20});
+ if(sd.length)OP.push({level:'op',icon:'sun',tag:sC2.length?nmC(sC2):'Trigo y avena',title:`Oportunidad para el segundo sello (herbicida post-emergente temprano): ${lst(sd.map(dn))}`,text:`Día sin lluvia, con piso, viento bajo, sin helada ese día ni el siguiente y no más de 20 mm en las 48 horas después de aplicar: buena ventana para el segundo sello de herbicida en trigo, avena y otros cereales entre EC 10 y EC 12 (emergencia a 2 hojas).${sC2.length?'':' Sirve para los cereales que estén en ese estado en la zona.'} Confirme el estado del cultivo y de las malezas con su asesor.`,go:'ahora',nuevo:true});
+ 
+ const R=(a,b)=>a.reduce((s,d)=>s+(d.mm||0),0),r5=Math.round(R(F10.slice(0,5))),r10=Math.round(R(F10)),m0=md(0),inM=(a,b)=>a<=b?m0>=a&&m0<=b:(m0>=a||m0<=b);
+ const crop=(re,a,b)=>CS.filter(c=>re.test(c.k)&&c.e>=a&&c.e<=b),CER=/Trigo|Avena|Cebada|Triticale/;
+ const days=arr=>lst(arr.map(dn)),idx=f=>F.map((d,i)=>i).filter(i=>f(F[i],i));
+ const wr=D.meta.res0!=null?D.meta.res0/200:null,p7=(D.meta.prev7||[]).reduce((s,v)=>s+(v||0),0);
+ const AL=[],add=(level,icon,tag,title,text,go)=>AL.push({level,icon,tag,title,text,go:go||'cultivos'});
+ // Heladas y post-emergentes
+ {const c=crop(CER,10,32),fd=idx(d=>d.tmin!=null&&d.tmin<=0);if(inM(401,1031)&&c.length&&fd.length){const mn=Math.min(...fd.map(i=>F[i].tmin));add('helada','frost',nmC(c),`Heladas ${days(fd)}: cuidado con los post-emergentes`,`El pronóstico da mínimas de hasta ${mn} °C${mn<=-3?' (helada fuerte)':''}. No aplicar post-emergentes ni graminicidas el día antes ni el día de la helada; esperar a que el cultivo se recupere.`)}}
+ {const c=crop(/Raps/,30,69),fd=idx(d=>d.tmin!=null&&d.tmin<=-1);if(c.length&&fd.length)add('helada','frost',nmC(c),`Heladas ${days(fd)} con el raps en ${c[0].e>=60?'floración':'elongación'}`,`Mínimas de hasta ${Math.min(...fd.map(i=>F[i].tmin))} °C con el raps en una etapa sensible. Evitar graminicidas y reguladores esos días y revisar el daño después.`)}
+ // Lluvia y suelo
+ {const big=idx((d,i)=>i<6&&(d.mm||0)+((F[i+1]||{}).mm||0)>=20),c=CS.filter(x=>x.e<=13);if(inM(301,1031)&&big.length&&c.length)add('medio','rain',nmC(c),`Lluvia fuerte ${days(big.slice(0,1))}: no aplicar herbicidas de suelo antes`,`Vienen 20 mm o más en 2 días. Un herbicida de suelo aplicado justo antes puede lavarse o dañar el cultivo recién nacido; aplicar después, con el suelo húmedo pero sin lluvia fuerte encima.`)}
+ {const c=CS.filter(x=>x.e<=13);if((inM(301,630)||inM(901,1031))&&SDAY[0]<=1&&r5<5&&c.length)add('medio','sun',nmC(c),'Suelo seco en superficie: herbicidas de suelo',`El suelo está seco arriba y no viene lluvia (${r5} mm en 5 días): los herbicidas de suelo no se activan bien. Mejor aplicarlos antes de una lluvia moderada.`)}
+ {let t3=0,ti=0;F.forEach((d,i)=>{const s=(d.mm||0)+((F[i+1]||{}).mm||0)+((F[i+2]||{}).mm||0);if(s>t3){t3=s;ti=i}});
+  if(t3>=60)add('lluvia','rain','Todos los cultivos',`Temporal: unos ${Math.round(t3)} mm en 3 días desde ${dn(ti)}`,`Lluvia muy fuerte: riesgo de erosión, apozamientos y pérdida del fertilizante recién aplicado. No fertilizar justo antes; después del temporal, revisar potasio y azufre.`,'ahora');
+  else if(r5>=25)add('lluvia','rain','Pronóstico',`Lluvia: unos ${r5} mm en los próximos 5 días`,`Días con lluvia: ${days(idx((d,i)=>i<5&&(d.mm||0)>=2))||'—'}. Planificar las aplicaciones y fertilizaciones en los días secos.`,'ahora')}
+ if(p7>=50&&inM(401,1031))add('medio','rain','Todos los cultivos',`Mucha lluvia la última semana (${Math.round(p7)} mm)`,`Después de grandes lluvias se pierde nitrógeno y quedan potreros apozados. Revisar el color del cultivo y considerar potasio y azufre.`);
+ {const sp=idx((d,i)=>i<5&&PS[i][0]=='no');if(sp.length>=3)add('medio','trc','Todos los cultivos','Sin piso para la maquinaria',`Sin piso ${days(sp)} en suelo ${SNAME[P.suelo]||'trumao'}: no entrar con tractor ni pulverizador para no dejar huellas ni compactar.`,'prep')}
+ // Viento (Tomás, 21-dic-2026): con viento por hora, mirar solo las horas de luz (7 a 20 h): alerta si el promedio de esas horas pasa 15 km/h o si no hay al menos 3 horas seguidas con viento de 15 km/h o menos para aplicar. Sin datos por hora, el viento medio del día sobre 20 km/h.
+ {const HR=D.hourly||[];const wv=i=>{const h=HR[i]&&HR[i].hs;if(h&&h.length){const dh=h.filter(x=>x.h>=7&&x.h<=20);const av=dh.reduce((s,x)=>s+x.v,0)/Math.max(1,dh.length);let run=0,best=0;dh.forEach(x=>{run=x.v<=15?run+1:0;best=Math.max(best,run)});return {bad:av>15||best<3,av:Math.round(av),best}}return {bad:F[i].v!=null&&F[i].v>20,av:F[i].v,best:null}};
+  const wd=idx((d,i)=>i<5&&wv(i).bad);if(wd.length>=2){const ex=wd.map(i=>{const w=wv(i);return `${dn(i)} (${w.best!=null?`promedio de día ${w.av} km/h, ${w.best} h seguidas aptas`:`viento medio ${w.av} km/h`})`});
+   add('medio','wind','Pronóstico',`Viento fuerte ${days(wd)}: deriva`,`Días con viento de más durante las horas de luz: ${ex.join(', ')}. Para pulverizar se necesitan al menos 3 horas seguidas con viento de 15 km/h o menos; revisar el gráfico hora a hora.`,'ahora')}}
+ // Ventanas (oportunidades)
+ {let run=[],best=[];F.forEach((d,i)=>{if((d.mm||0)<1&&PS[i][0]=='ok'&&(d.v==null||d.v<=20)){run.push(i);if(run.length>best.length)best=run.slice()}else run=[]});
+  const cN=crop(CER,21,32);if(best.length>=3&&inM(801,1031)&&cN.length)add('op','sun',nmC(cN),`Días secos ${dn(best[0])} a ${dn(best[best.length-1])}: nitrógeno, potasio y azufre`,`Hay piso y no llueve: buena ventana para la fertilización de primavera (ojalá terminar antes del 18 de septiembre).`,'ahora');
+  const sow=(P.c||[]).some(c=>c.s&&dayOf(c.s)>HOY);if(best.length>=3&&inM(401,715)&&sow)add('op','sun','Siembra',`Buena ventana para sembrar: ${dn(best[0])} a ${dn(best[best.length-1])}`,`Días secos y con piso: aprovecharlos para la siembra.`,'prep')}
+ {const c=crop(/Raps/,12,18),ok=idx((d,i)=>(d.mm||0)<1&&PS[i][0]=='ok'&&((F[i+1]||{}).mm||0)+((F[i+2]||{}).mm||0)+((F[i+3]||{}).mm||0)>=5);if(c.length&&ok.length)add('op','sun',nmC(c),`Ventana para la urea de 2 hojas: ${days(ok.slice(0,2))}`,`Hay piso ese día y llueve después: la urea se incorpora con la lluvia.`)}
+ {const c=crop(/Trigo/,37,47),ok=idx((d,i)=>i>=1&&(d.mm||0)>=10&&PS[i-1][0]!='no');if(c.length&&inM(1010,1130)&&ok.length)add('op','drop',nmC(c),`Lluvia ${days(ok.slice(0,1))}: urea de calidad antes`,`Viene una lluvia de 10 mm o más: aplicar la urea de calidad justo antes para que se incorpore.`)}
+ // Enfermedades
+ const rd=F10.filter(d=>(d.mm||0)>=1).length,wn=F10.filter(d=>d.tmin!=null&&d.tmin>=10).length;
+ // ===== Modelos de enfermedades (1-ene-2027; fuentes en el proyecto: «boletines/Modelos de enfermedades PBB - fuentes y algoritmos.md») =====
+ // Usa la lluvia de los días pasados (h60), el pronóstico diario de 10 días y, los primeros días, el pronóstico por hora (humedad y temperatura).
+ // Sin datos por hora, la hoja mojada se estima por la lluvia del día (≥5 mm 16 h, ≥1 mm 12 h, ≥0,2 mm 8 h). Umbrales PROVISORIOS, a calibrar con terreno.
+ const HRY=D.hourly||[],H60=(D.meta.h60||[]).map(x=>Array.isArray(x)?(x[0]||0):(x||0));
+ const rPast=(n,thr)=>H60.slice(-n).filter(r=>r>=thr).length;
+ const hsOf=i=>{const h=HRY[i]&&HRY[i].hs;return h&&h.length>=18&&h.some(x=>x.rh!=null)?h:null};
+ const tMd=i=>{const d=F10[i]||{};return d.tmax!=null&&d.tmin!=null?(d.tmax+d.tmin)/2:null};
+ // horas de hoja mojada (humedad ≥ rh o lluvia) con temperatura entre t0 y t1; n = total del día, best = racha más larga
+ const wet=(i,rh,t0,t1)=>{const H=hsOf(i),d=F10[i]||{};
+  if(H){let n=0,run=0,best=0;H.forEach(x=>{const ok=((x.rh!=null&&x.rh>=rh)||(x.r||0)>0)&&x.t!=null&&x.t>=t0&&x.t<=t1;if(ok){n++;run++;if(run>best)best=run}else run=0});return {n,best,est:0}}
+  const mm=d.mm||0,tm=tMd(i);let n=mm>=5?16:mm>=1?12:mm>=0.2?8:0;if(tm!=null&&(tm<t0-2||tm>t1+2))n=0;return {n,best:n,est:1}};
+ // racha de hoja mojada que cruza días seguidos (para eventos de 48 h)
+ const wetRun=(rh,t0,t1)=>{let run=0,best=0,bi=-1;F10.forEach((d,i)=>{const w=wet(i,rh,t0,t1);if(w.n>=12||(w.est&&w.n>=8)){run+=w.n;if(run>best){best=run;bi=i}}else run=0});return {best,bi}};
+ const seq=a=>{let r=1,b=a.length?1:0;for(let k=1;k<a.length;k++){r=a[k]==a[k-1]+1?r+1:1;if(r>b)b=r}return b};
+ const dn10=i=>i==0?'hoy':i==1?'mañana':((F10[i]||{}).d||'').toLowerCase(),dl=a=>lst(a.slice(0,4).map(dn10))+(a.length>4?' y otros':'');
+ const cierre=['Verificar en terreno con su asesor.','Revisar el potrero y decidir con su asesor.','Nada reemplaza la visita del asesor.'];
+ // 1) Septoria (trigo y triticale, EC 31–69). Días con lluvia ≥1 mm (Hansen et al. 1994; Crop Protection Online: 4 días desde EC 32 en variedades sensibles,
+ //    5 en medianamente resistentes) en los últimos 20 días + los próximos 10; infección fuerte con hoja mojada larga (20 h seguidas con humedad ≥85%,
+ //    modelo de humedad danés; 48 h en estudios de inoculación y criterio de Tomás) con temperaturas templadas (5–20 °C, óptimo 15–20).
+ {const c=crop(/Trigo|Triticale/,31,69);if(c.length&&inM(801,1231)){
+  const fw=F10.map((d,i)=>i).filter(i=>(F10[i].mm||0)>=1),past=rPast(20,1),tot=past+fw.length;
+  const ev=F10.map((d,i)=>i).filter(i=>{const w=wet(i,85,5,22);return !w.est&&w.best>=20}),wr=wetRun(85,5,22),l48=wr.best>=48;
+  const e0=Math.min(...c.map(x=>x.e)),hoja=e0<=32?'la F-2 (tercera hoja contando de arriba)':e0<=37?'la F-1':e0<=45?'la hoja bandera':'la espiga y la hoja bandera';
+  if(fw.length&&(tot>=4||ev.length||l48)&&e0<=61){const hi=tot>=6||l48||(tot>=4&&ev.length>0);
+   add(hi?'alto':'medio','bug',nmC(c),`Septoria: proteger ${e0<=32?'desde la F-2':e0<=37?'la F-1':'la hoja bandera'} antes de la lluvia`,
+    `${past} días con lluvia en las últimas 3 semanas${fw.length?` y ${fw.length} más en el pronóstico (${dl(fw)})`:''}.${l48?' Vienen hasta 48 horas seguidas de hoja mojada con temperaturas templadas, lo que más favorece la infección.':ev.length?` ${dl(ev)}: más de 20 horas seguidas de humedad alta, condición de infección.`:''} Lo que ya llovió infectó las hojas de abajo y los síntomas aparecen 2 a 4 semanas después: la estrategia es proteger ${hoja} y las que vienen antes de que las alcance el salpicado de la próxima lluvia, no esperar a ver manchas. Con 4 días de lluvia desde el segundo nudo ya conviene proteger en variedades sensibles (5 en las medianamente resistentes). ${cierre[0]}`)}}}
+ // 2) Roya amarilla (trigo y triticale, EC 30–75). El Jarroudi et al. 2017 (Plant Disease) y 2020: humedad ≥92% con 4–16 °C por 4 horas seguidas o más.
+ //    Sin datos por hora: día fresco (máxima ≤18 °C, mínima ≥2 °C) con lluvia o lluvia el día antes. Es la roya de temperaturas frescas.
+ {const c=crop(/Trigo|Triticale/,30,69);if(c.length&&inM(801,1231)){
+  const fv=F10.map((d,i)=>i).filter(i=>{const H=hsOf(i),d=F10[i];if(H){const w=wet(i,92,4,16);return w.best>=4}return d.tmax!=null&&d.tmax<=18&&d.tmin!=null&&d.tmin>=2&&((d.mm||0)>=0.2||((F10[i-1]||{}).mm||0)>=1)});
+  if(fv.length>=2){const hi=fv.length>=4||seq(fv)>=3;
+   add(hi?'alto':'medio','bug',nmC(c),`Roya amarilla: días frescos y húmedos`,`${fv.length} días con humedad muy alta y temperaturas frescas (4 a 16 °C) por varias horas seguidas: ${dl(fv)}. Son las condiciones de infección de la roya amarilla (la roya de temperaturas frescas; con calor sobre 20 °C se frena). En roya normalmente hay tiempo: monitorear las hojas superiores en los próximos 10 a 14 días y controlar al aparecer las primeras pústulas amarillas en franjas, antes si la variedad es sensible. ${cierre[1]}`)}}}
+ // 3) Roya de la hoja y roya de la corona (avena, y roya de la hoja en trigo y triticale), EC 31–77. Harder 1975 (Phytopathology): 5 horas de rocío como mínimo,
+ //    infección óptima a 15–21 °C; USDA: se desarrolla con días templados a cálidos (20–25 °C) y noches suaves con rocío; se inhibe sobre 30 °C.
+ {const c=crop(/Avena|Trigo|Triticale/,31,69);if(c.length&&inM(901,215)){
+  const fv=F10.map((d,i)=>i).filter(i=>{const H=hsOf(i),d=F10[i];if(H){const w=wet(i,90,10,25);return w.best>=5}return d.tmin!=null&&d.tmin>=8&&d.tmax!=null&&d.tmax>=17&&d.tmax<=30&&(d.v==null||d.v<=15)});
+  const av=c.some(x=>x.k=='Avena');
+  if(fv.length>=3){const hi=fv.length>=5||seq(fv)>=4;
+   add(hi?'alto':'medio','bug',nmC(c),av?'Roya de la avena: noches suaves con rocío':'Roya de la hoja: noches suaves con rocío',`${fv.length} días templados a cálidos con noches suaves y rocío de 5 horas o más (${dl(fv)}). Es la roya de temperaturas más altas (15 a 25 °C) con humedad, distinta de la roya amarilla. Los síntomas aparecen en 7 a 10 días: monitorear y controlar al ver las primeras pústulas, hay tiempo para hacerlo. ${av?'En avena es la enfermedad principal y el fungicida de hoja bandera es el más importante del plan.':''} ${cierre[2]}`)}}}
+ // 4) Phoma (raps, BBCH 10–30, marzo a julio). Huang et al. 2007: las ascosporas se liberan con lluvia (>0,5 mm) sobre rastrojos maduros;
+ //    Biddulph et al. 1999: infección con 8–24 °C y 8 a 72 h de hoja mojada, máxima con 48 h a 20 °C.
+ {const c=crop(/Raps/,10,30);if(c.length&&inM(301,731)){
+  const fv=F10.map((d,i)=>i).filter(i=>{const d=F10[i],tm=tMd(i);return (d.mm||0)>=1&&(tm==null||(tm>=5&&tm<=24))}),wr=wetRun(90,8,24),past=rPast(10,1);
+  if(fv.length){const hi=wr.best>=36||fv.length>=3||(fv.length>=2&&past>=3);
+   add(hi?'alto':'medio','bug',nmC(c),`Phoma: viene lluvia con el raps chico, proteger antes`,`Lluvia ${dl(fv)}. Cada lluvia puede infectar: salpica las esporas del suelo y del rastrojo a las hojas.${wr.best>=24?` Además vienen hasta ${wr.best} horas de hoja mojada seguidas (la infección es máxima con 48 horas y 15 a 20 °C).`:''}${past>=3?` Llovió ${past} días en los últimos 10, lo que madura el rastrojo y libera más esporas.`:''} La phoma se maneja en forma preventiva: las hojas que salieron desde la última aplicación están sin proteger, así que conviene aplicar antes de la lluvia si ya salieron unas 2 hojas nuevas. ${cierre[0]}`)}}}
+ // 5) Rincosporiosis (cebada, EC 21–55). CSIRO Victoria (1991): hoja mojada de más de 12 h con media sobre 6 °C; AHDB: óptimo 18–20 °C, se frena sobre 20;
+ //    se disemina con el salpicado (no hay dispersión sin lluvia, Fitt et al.).
+ {const c=crop(/Cebada/,21,55);if(c.length){
+  const fv=F10.map((d,i)=>i).filter(i=>{const d=F10[i],w=wet(i,90,6,22),tm=tMd(i);return ((d.mm||0)>=0.5||((F10[i-1]||{}).mm||0)>=1)&&w.n>=12&&(tm==null||(tm>=6&&tm<=20))});
+  if(fv.length>=2){const hi=fv.length>=3||seq(fv)>=2&&rPast(10,1)>=3;
+   add(hi?'alto':'medio','bug',nmC(c),'Rincosporiosis: lluvias con hoja mojada',`${fv.length} días con lluvia y más de 12 horas de hoja mojada con temperaturas de 6 a 20 °C (${dl(fv)}). La lluvia salpica las esporas desde las hojas de abajo y el rastrojo hacia las hojas nuevas. Revisar las manchas ovaladas de borde café en las hojas de abajo. ${cierre[1]}`)}}}
+ // 6) Helmintosporiosis o mancha en red (cebada, EC 21–75). Plant Pathology 1986 (cv. Sonja): ~100 grados-hora (base 2 °C) de hoja mojada establecen
+ //    el 40% de las infecciones; latencia de 11 días a 20 °C y 25 a 5 °C. NSW DPI: infección con humedad y 15–25 °C; más en inviernos templados y húmedos.
+ {const c=crop(/Cebada/,21,75);if(c.length){
+  const fv=F10.map((d,i)=>i).filter(i=>{const H=hsOf(i);if(H){let gh=0;H.forEach(x=>{if(((x.rh!=null&&x.rh>=90)||(x.r||0)>0)&&x.t!=null&&x.t>2)gh+=x.t-2});return gh>=100}
+   const w=wet(i,90,5,28),tm=tMd(i);return tm!=null&&w.n*(tm-2)>=100&&tm>=10});
+  if(fv.length>=2){const hi=fv.length>=4||seq(fv)>=3;
+   add(hi?'alto':'medio','bug',nmC(c),'Helmintosporiosis (mancha en red): humedad y temperaturas templadas',`${fv.length} días con hoja mojada suficiente y temperaturas sobre 10 °C para infectar (${dl(fv)}). Con 15 a 20 °C los síntomas aparecen en unos 11 días. Más riesgo en cebada sobre rastrojo de cebada. ${cierre[2]}`)}}}
+ {const c=crop(/Raps/,60,69);if(c.length&&F.slice(0,5).filter(d=>(d.mm||0)>=1).length>=2)add('alto','bug',nmC(c),'Esclerotinia: lluvia en floración',`Lluvia con el raps en floración: riesgo de esclerotinia (con 5 a 15 silicuas formadas).`)}
+ {const c=crop(/Raps/,19,31);if(c.length)add('medio','drop',nmC(c),'Raps: cerrar la fertilización antes de los 7 cm',`El raps se acerca a los 7 cm: terminar el nitrógeno y el azufre antes, aprovechando un día con piso.`)}
+ // Fusariosis de la espiga (Tomás, 28-dic-2026; mejorada 31-dic-2026 con los modelos de De Wolf et al. 2003 y Shah et al. 2014, y el informativo INIA Quilamapu 2026).
+ // Ventana de riesgo: 7 días antes del inicio de floración (EC 61) hasta 10 días después. Día favorable: con datos por hora, 10 h o más con 9–30 °C y humedad ≥90%;
+ // sin datos por hora, lluvia ≥1 mm (espiga mojada) con temperatura media de 10 °C o más y máxima de 15 °C o más. Medio: 2 días favorables en la ventana; alto: 3 o más, o 2 seguidos con máxima ≥20 °C. PROVISORIO: calibrar con los casos de 2026.
+ {const fz=[],HRD=D.hourly||[];
+  const fav=i=>{const d=F10[i];if(!d)return false;const tm=d.tmax!=null&&d.tmin!=null?(d.tmax+d.tmin)/2:null;const H=HRD[i]&&HRD[i].hs&&HRD[i].hs.length>=18?HRD[i].hs:null;
+   if(H&&H.some(x=>x.rh!=null)){const n=H.filter(x=>x.rh>=90&&x.t!=null&&x.t>=9&&x.t<=30).length;return n>=10||((d.mm||0)>=1&&n>=6)}
+   return (d.mm||0)>=1&&(tm==null||tm>=10)&&(d.tmax==null||d.tmax>=15)};
+  const eval1=(nm,a0,a1)=>{const w=F10.map((d,i)=>({i,dd:HOY+i,ok:fav(i)})).filter(x=>x.dd>=a0&&x.dd<=a1);if(!w.length)return null;
+   let run=0,best=0,bt=0;w.forEach(x=>{run=x.ok?run+1:0;if(run>best){best=run}if(run>=2)bt=Math.max(bt,F10[x.i].tmax||0,F10[x.i-1]?F10[x.i-1].tmax||0:0)});const n=w.filter(x=>x.ok).length;
+   return n>=2?{nm,n,best,hi:n>=3||(best>=2&&bt>=20),days:w.filter(x=>x.ok).map(x=>x.i)}:null};
+  (P.c||[]).filter(c=>/Trigo|Triticale/.test(c.k)&&c.s).forEach(c=>{try{const sow=dayOf(c.s);if(sow>HOY)return;const L=[{e:0,day:sow},...stages(c.k,c.v,sow).list.filter(x=>x.e>0)];
+   const dE=e=>{const x=L.find(y=>y.e==e);if(x)return x.day;const a=L.filter(y=>y.e<e).pop(),b=L.find(y=>y.e>e);return a&&b?Math.round(a.day+(b.day-a.day)*(e-a.e)/(b.e-a.e)):null};
+   const fl=dE(61);if(fl==null)return;const r=eval1(c.k.toLowerCase()+(c.v?' '+vname(c.v):''),fl-7,fl+10);if(r){r.fl=fl;fz.push(r)}}catch(e){}});
+  // sin trigo propio: trigos de la zona que florecen entre fines de octubre y mediados de diciembre
+  if(!fz.length&&!(P.c||[]).some(c=>/Trigo|Triticale/.test(c.k))&&inM(1020,1215)){const r=eval1('trigos de la zona',HOY,HOY+F10.length-1);if(r){r.zona=1;fz.push(r)}}
+  if(fz.length){const hi=fz.some(x=>x.hi),ds=[...new Set(fz.flatMap(x=>x.days))].sort((a,b)=>a-b),fl=fz.filter(x=>x.fl!=null).map(x=>x.fl),f0=fl.length?Math.min(...fl):null;
+   const cuando=f0==null?'los trigos que estén espigando o en floración':(f0>HOY+1?`el inicio de floración (aprox. ${(x=>x.getDate()+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][x.getMonth()])(new Date(new Date(M.season+'-03-01T12:00').getTime()+f0*864e5))})`:f0>=HOY-2?'el inicio de floración, que es ahora':'la floración, que ya empezó');
+   add(hi?'alto':'medio','bug',lst([...new Set(fz.map(x=>x.nm))]),'Fusariosis de la espiga: condiciones favorables cerca de floración',`Vienen días con la espiga mojada o humedad alta y temperaturas templadas (${lst(ds.map(i=>i==0?'hoy':i==1?'mañana':(F10[i].d||'').toLowerCase()))}) en la semana previa o durante ${cuando}. Esas son las condiciones que más predicen la fusariosis: espiguillas blanquecinas, masa rosado-salmón, grano chupado y micotoxina DON. La protección corresponde a inicio de floración; después de floración ya no se justifica fungicida. Verificar en terreno con su asesor.`)}}
+ // Calor
+ {const hd=idx(d=>d.tmax!=null&&d.tmax>=27);if(hd.length&&inM(901,331))add('calor','sun','Pronóstico',`Calor ${days(hd)}: cuidado con el aceite`,`Máximas de ${Math.max(...hd.map(i=>F[i].tmax))} °C: no aplicar productos con aceite (EC) en las horas de calor; aplicar temprano.`,'ahora');
+  const c=crop(CER,49,75);if(hd.length&&c.length)add('calor','sun',nmC(c),'Calor en espigadura y llenado',`Días de 27 °C o más con el grano formándose: estrés por calor; baja el peso del grano.`)}
